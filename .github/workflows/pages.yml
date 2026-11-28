@@ -60,7 +60,7 @@ jobs:
             --retry 10 --retry-delay 5 --retry-all-errors \
             "$SITE_URL" -o /tmp/deployed-index.html
           grep -q 'id="root"' /tmp/deployed-index.html
-          asset_path="$(grep -oE 'src="[^"]+\\.js"' /tmp/deployed-index.html | head -n 1 | cut -d '"' -f 2)"
+          asset_path="$(grep -oE 'src="[^"]+\.js"' /tmp/deployed-index.html | head -n 1 | cut -d '"' -f 2)"
           test -n "$asset_path"
           asset_url="$(SITE_URL="$SITE_URL" ASSET_PATH="$asset_path" python -c 'from urllib.parse import urljoin; import os; print(urljoin(os.environ["SITE_URL"], os.environ["ASSET_PATH"]))')"
           curl --fail --silent --show-error --location "$asset_url" -o /dev/null
