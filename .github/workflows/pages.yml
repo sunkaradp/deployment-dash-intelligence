@@ -62,9 +62,6 @@ jobs:
           grep -q 'id="root"' /tmp/deployed-index.html
           asset_path="$(grep -oE 'src="[^"]+\\.js"' /tmp/deployed-index.html | head -n 1 | cut -d '"' -f 2)"
           test -n "$asset_path"
-          asset_url="$(python -c 'from urllib.parse import urljoin; import os; print(urljoin(os.environ["SITE_URL"], os.environ["ASSET_PATH"]))' 2>/dev/null)" || true
-          if [ -z "$asset_url" ]; then
-            asset_url="${SITE_URL%/}/${asset_path#/}"
-          fi
+          asset_url="$(SITE_URL="$SITE_URL" ASSET_PATH="$asset_path" python -c 'from urllib.parse import urljoin; import os; print(urljoin(os.environ["SITE_URL"], os.environ["ASSET_PATH"]))')"
           curl --fail --silent --show-error --location "$asset_url" -o /dev/null
           echo "GitHub Pages HTML and JavaScript bundle are reachable."
