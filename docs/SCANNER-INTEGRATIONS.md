@@ -49,7 +49,7 @@ Trivy documents SARIF 2.1.0 output and lists vulnerability, misconfiguration, se
 
 ~~~bash
 mkdir -p reports/sarif
-checkov -d infra -o sarif \
+checkov -d infra -o cli -o sarif \\
   --output-file-path console,reports/sarif/checkov.sarif
 ~~~
 
