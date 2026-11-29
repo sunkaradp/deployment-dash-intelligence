@@ -1,7 +1,7 @@
 import { loadAll } from "js-yaml";
 
 export type Severity = "critical" | "high" | "medium" | "low";
-export type Finding = { rule_id: string; severity: Severity; title: string; message: string; path: string; recommendation: string; help_uri?: string; resource?: string; container?: string; namespace?: string; points: number };
+export type Finding = { rule_id: string; severity: Severity; title: string; message: string; path: string; recommendation: string; help_uri?: string; resource?: string; container?: string; namespace?: string; scanner_name?: string; scanner_version?: string; source_severity?: string; source_level?: string; source_security_score?: number; points: number };
 export type Analysis = { source: "yaml" | "sarif"; scanner_name?: string; risk_score: number; risk_level: Severity; summary: { workloads_analyzed: number; documents_ignored: number; findings: number; by_severity: Record<Severity, number> }; findings: Finding[]; disclaimer: string };
 
 const MAX_INPUT_BYTES = 1_000_000;

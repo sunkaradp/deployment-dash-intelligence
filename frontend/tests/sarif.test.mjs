@@ -31,3 +31,9 @@ test("SARIF import remains scanner-neutral when a result omits its rule ID", () 
   assert.match(r.findings[0].recommendation, /source scanner rule/);
   assert.doesNotMatch(r.findings[0].recommendation, /Kubescape/);
 });
+
+
+test("mixed-scanner SARIF retains per-finding provenance and does not collapse identical results", () => { const result = analysisFromSarif({ version: "2.1.0", runs: [ { tool: { driver: { name: "Semgrep", semanticVersion: "1.125.0", rules: [{ id: "SHARED_RULE", shortDescription: { text: "Shared risk" } }] } }, results: [{ ruleId: "SHARED_RULE", message: { text: "Same issue" }, locations: [{ physicalLocation: { artifactLocation: { uri: "src/app.ts" }, region: { startLine: 12 } } }] }] }, { tool: { driver: { name: "Trivy", version: "0.60.0", rules: [{ id: "SHARED_RULE", shortDescription: { text: "Shared risk" } }] } }, results: [{ ruleId: "SHARED_RULE", message: { text: "Same issue" }, locations: [{ physicalLocation: { artifactLocation: { uri: "src/app.ts" }, region: { startLine: 12 } } }] }] } ] }); assert.equal(result.scanner_name, "Multiple scanners"); assert.equal(result.findings.length, 2); assert.deepEqual(result.findings.map((finding) => finding.scanner_name), ["Semgrep", "Trivy"]); assert.deepEqual(result.findings.map((finding) => finding.scanner_version), ["1.125.0", "0.60.0"]); });
+
+
+test("SARIF preserves native severity, level and security score beside mapped severity", () => { const r = analysisFromSarif(sarif([{ ruleId: "SOURCE", level: "error", properties: { severity: "critical", "security-severity": "9.8" } }], [{ id: "SOURCE" }])); const finding = r.findings[0]; assert.equal(finding.severity, "critical"); assert.equal(finding.source_severity, "critical"); assert.equal(finding.source_level, "error"); assert.equal(finding.source_security_score, 9.8); });

@@ -17,3 +17,6 @@ test("reports parse errors and caps findings", () => {
   assert.doesNotMatch(summary, /RULE_54/);
 });
 test("rejects malformed report shapes", () => { assert.throws(() => renderSummary({}), /reports array/); });
+
+
+test("summary shows the source scanner for imported findings", () => { const summary = renderSummary({ reports: [{ file: "scan.sarif", scanner_name: "Multiple scanners", findings: [{ severity: "high", scanner_name: "CodeQL", rule_id: "RULE", resource: "src/app.ts", path: "src/app.ts:8", recommendation: "Review" }] }] }); assert.match(summary, /\| Severity \| Scanner \| Rule/); assert.match(summary, /\| high \| CodeQL \|/); });

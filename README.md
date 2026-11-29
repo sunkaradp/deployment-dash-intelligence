@@ -19,12 +19,12 @@ See the [Product Requirements](docs/PRODUCT-REQUIREMENTS.md), [Platform Architec
 - Reports configuration and container-hardening findings with severity, evidence paths, and remediation suggestions.
 - Calculates a transparent, heuristic 0–100 risk score from explicit rule weights.
 - Imports SARIF 2.1.0 reports from compatible scanners, including Kubescape, for review in the dashboard.
-- Provides a Node.js CLI and a composite GitHub Action using the shared TypeScript rules engine.
+- Provides a Node.js CLI and a composite GitHub Action using the shared TypeScript rules engine; both can review local SARIF 2.1.0 reports from external scanners.
 - Includes an optional FastAPI endpoint for private/local integrations.
 
 ## Try it
 
-Open the [live demo](https://sunkaradp.github.io/deployment-dash-intelligence/) and load a Kubernetes YAML/JSON manifest or a compatible SARIF 2.1.0 report.
+Open the [live demo](https://sunkaradp.github.io/deployment-dash-intelligence/) and load a Kubernetes YAML/JSON manifest or compatible SARIF 2.1.0 reports. Multiple SARIF reports can be selected together.
 
 The browser uses the TypeScript rules engine locally by default. The public static demo does not require Kubernetes credentials or a hosted API. Do not upload secrets, kubeconfigs, private keys, customer manifests, or production data to the public demo.
 
@@ -86,7 +86,7 @@ Exit codes:
 | `1` | Findings were detected |
 | `2` | Input or analysis error |
 
-The CLI scans YAML/JSON files with per-file and file-count limits. It does not connect to a cluster or modify files.
+The CLI scans YAML/JSON Kubernetes manifests and imports SARIF 2.1.0 reports, with per-file and file-count limits. JSON Kubernetes manifests remain supported. It does not connect to a cluster or modify files.
 
 ### GitHub Actions
 

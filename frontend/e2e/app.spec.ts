@@ -58,3 +58,26 @@ test("manifest canary values are not sent in browser network requests", async ({
   await expect(page.getByRole("heading", { name: /Readiness overview/i })).toBeVisible();
   expect(leaks).toEqual([]);
 });
+
+
+test("multiple SARIF reports are combined without losing scanner attribution", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: /Analyze a manifest/i }).click();
+
+  const report = (tool: string, rule: string) => ({
+    version: "2.1.0",
+    runs: [{
+      tool: { driver: { name: tool, semanticVersion: "1.0.0", rules: [{ id: rule, shortDescription: { text: tool + " finding" } }] } },
+      results: [{ ruleId: rule, message: { text: tool + " detected a test issue" }, locations: [{ physicalLocation: { artifactLocation: { uri: "src/app.ts" }, region: { startLine: 7 } } }] }]
+    }]
+  });
+  await page.locator('input[type="file"]').setInputFiles([
+    { name: "codeql.sarif", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(report("CodeQL", "JS_TEST_RULE"))) },
+    { name: "semgrep.sarif", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(report("Semgrep", "PY_TEST_RULE"))) }
+  ]);
+
+  await expect(page.getByRole("heading", { name: /Multiple scanners findings imported/i })).toBeVisible();
+  await expect(page.getByText(/CodeQL/).first()).toBeVisible();
+  await expect(page.getByText(/Semgrep/).first()).toBeVisible();
+  await expect(page.getByText(/2 finding\(s\) detected/)).toBeVisible();
+});

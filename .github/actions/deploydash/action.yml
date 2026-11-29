@@ -1,8 +1,8 @@
 name: Deploy Dash Kubernetes manifest review
-description: Scan Kubernetes YAML with Deploy Dash and fail on findings.
+description: Review Kubernetes manifests and SARIF scanner reports with Deploy Dash; optionally fail on findings.
 inputs:
   path:
-    description: File or directory containing YAML/JSON Kubernetes manifests
+    description: File or directory containing YAML/JSON Kubernetes manifests or SARIF 2.1.0 reports
     required: false
     default: .
   fail-on-findings:
