@@ -1,0 +1,23 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: yaml-boolean-words
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: yaml-boolean-words
+  template:
+    metadata:
+      labels:
+        app: yaml-boolean-words
+    spec:
+      hostPID: on
+      automountServiceAccountToken: off
+      containers:
+        - name: app
+          image: example/app:1.0.0
+          securityContext:
+            privileged: yes
+            runAsNonRoot: yes
+            allowPrivilegeEscalation: no
