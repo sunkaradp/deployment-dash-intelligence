@@ -93,9 +93,7 @@ def _js_truthy(value: Any) -> bool:
         return False
     if isinstance(value, (int, float)) and not isinstance(value, bool) and value == 0:
         return False
-    if isinstance(value, str) and value == "":
-        return False
-    return True
+    return not (isinstance(value, str) and value == "")
 
 
 def _container_path(kind: str) -> str:
