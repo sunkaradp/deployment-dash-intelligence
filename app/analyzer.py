@@ -1,6 +1,7 @@
 # ruff: noqa: I001
 """Deterministic, read-only checks for Kubernetes workload manifests."""
 from dataclasses import asdict, dataclass
+import re
 from typing import Any
 
 import yaml
@@ -37,7 +38,24 @@ MAX_FINDINGS = 5_000
 
 
 class BoundedSafeLoader(yaml.SafeLoader):
-    """Safe YAML loader with explicit alias and nesting limits."""
+    """Safe YAML loader with YAML 1.2 booleans and explicit parser limits."""
+
+    # PyYAML defaults to YAML 1.1, where yes/no/on/off are booleans.
+    # js-yaml's default schema follows YAML 1.2 and recognizes only true/false.
+    yaml_implicit_resolvers = {
+        first: [
+            (tag, regexp)
+            for tag, regexp in resolvers
+            if tag != "tag:yaml.org,2002:bool"
+        ]
+        for first, resolvers in yaml.SafeLoader.yaml_implicit_resolvers.items()
+    }
+    yaml_implicit_resolvers.setdefault("t", []).append(
+        ("tag:yaml.org,2002:bool", re.compile(r"^(?:true|True|TRUE)$"))
+    )
+    yaml_implicit_resolvers.setdefault("f", []).append(
+        ("tag:yaml.org,2002:bool", re.compile(r"^(?:false|False|FALSE)$"))
+    )
 
     def __init__(self, stream: Any) -> None:
         super().__init__(stream)
