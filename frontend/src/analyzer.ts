@@ -61,7 +61,10 @@ export function analyzeYaml(source: string): Analysis {
     const workloadIdentity = kind + "/" + workloadName;
     const podPath = kind === "CronJob" ? "spec.jobTemplate.spec.template.spec" : "spec.template.spec";
     const pod = pathObject(resource, podPath);
-    const containers = Array.isArray(pod.containers) ? pod.containers.map(obj) : [];
+    const containers = [
+      ...(Array.isArray(pod.containers) ? pod.containers.map((container: unknown, index: number) => ({ container: obj(container), field: "containers", index })) : []),
+      ...(Array.isArray(pod.initContainers) ? pod.initContainers.map((container: unknown, index: number) => ({ container: obj(container), field: "initContainers", index })) : []),
+    ];
     if (!containers.length) {
       const finding = makeFinding("WORKLOAD_NO_CONTAINERS", "high", "No containers defined", "The workload pod template has no valid containers.", base, "Define at least one container in the pod template.");
       finding.resource = workloadIdentity;
@@ -73,9 +76,9 @@ export function analyzeYaml(source: string): Analysis {
       const replicas = obj(resource.spec).replicas ?? 1;
       if (typeof replicas === "number" && replicas < 2) findings.push(makeFinding("SINGLE_REPLICA", "medium", "Single replica configured", "Only one replica is configured, so a pod disruption may cause downtime.", base + ".spec.replicas", "Consider at least two replicas when the application and budget support it."));
     }
-    containers.forEach((container, containerIndex) => {
+    containers.forEach(({ container, field, index: containerIndex }) => {
       if (findings.length >= MAX_FINDINGS) throw new Error("Analysis exceeds the 5,000-finding safety limit.");
-      const path = base + "." + podPath + ".containers[" + containerIndex + "]";
+      const path = base + "." + podPath + "." + field + "[" + containerIndex + "]";
       if (Array.isArray(container.ports)) container.ports.forEach((portValue: unknown, portIndex: number) => { const hostPort = obj(portValue).hostPort; if (typeof hostPort === "number" && hostPort > 0) findings.push(makeFinding("HOST_PORT_EXPOSED", "medium", "Host port exposed", "The container binds a port directly on the Kubernetes node.", path + ".ports[" + portIndex + "].hostPort", "Prefer a Service or Ingress; use hostPort only when a reviewed networking requirement exists.")); });
       const resources = obj(container.resources);
       const requests = obj(resources.requests);
@@ -131,10 +134,11 @@ export function analyzeYaml(source: string): Analysis {
     findings.slice(findingStart).forEach((finding) => {
       finding.resource = workloadIdentity;
       finding.namespace = namespace || undefined;
-      const containerIndexMatch = finding.path.match(/containers\[(\d+)\]/);
+      const containerIndexMatch = finding.path.match(/(?:initContainers|containers)\[(\d+)\]/);
       if (containerIndexMatch) {
-        const container = containers[Number(containerIndexMatch[1])];
-        if (container && typeof container.name === "string") finding.container = container.name;
+        const field = finding.path.includes(".initContainers[") ? "initContainers" : "containers";
+        const entry = containers.find((item) => item.field === field && item.index === Number(containerIndexMatch[1]));
+        if (entry && typeof entry.container.name === "string") finding.container = entry.container.name;
       }
     });
   });
