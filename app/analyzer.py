@@ -144,7 +144,13 @@ def analyze_documents(yaml_text: str) -> dict[str, Any]:
         analyzed += 1
         base = f"documents[{index}]"
         pod_spec = _pod_spec(raw, kind)
-        containers = _containers(pod_spec)
+        container_entries = [
+            ("containers", index, container)
+            for index, container in enumerate(_containers(pod_spec))
+        ] + [
+            ("initContainers", index, container)
+            for index, container in enumerate(_containers({"containers": pod_spec.get("initContainers", [])}))
+        ]
 
         if not containers:
             findings.append(Finding(
@@ -164,8 +170,8 @@ def analyze_documents(yaml_text: str) -> dict[str, Any]:
                     "Consider at least two replicas when the application and budget support it.", 10,
                 ))
 
-        for container_index, container in enumerate(containers):
-            path = f"{base}.{_container_path(kind)}.containers[{container_index}]"
+        for container_field, container_index, container in container_entries:
+            path = f"{base}.{_container_path(kind)}.{container_field}[{container_index}]"
             ports = container.get("ports", [])
             if isinstance(ports, list):
                 for port_index, port_value in enumerate(ports):
