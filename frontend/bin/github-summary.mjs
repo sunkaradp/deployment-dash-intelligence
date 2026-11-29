@@ -1,7 +1,7 @@
 
 const MAX_FINDINGS = 50;
 function safe(value) {
-  return String(value ?? "—").replace(/[\r\n\t]+/g, " ").replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, "").replace(/\|/g, "\\|").replace(/([*_{}\[\]()#+.!<>])/g, "\\$1").slice(0, 240);
+  return String(value ?? "—").replace(/[\r\n\t]+/g, " ").replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, "").replace(/\|/g, "\\|").replace(/([`*_{}\[\]()#+.!<>])/g, "\\$1").slice(0, 240);
 }
 export function renderSummary(report) {
   if (!report || !Array.isArray(report.reports)) throw new Error("Invalid Deploy Dash JSON report: expected a reports array.");
