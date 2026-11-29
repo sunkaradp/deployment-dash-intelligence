@@ -45,7 +45,7 @@ runs:
         node bin/deploydash.mjs "$scan_path" --json > "$report_file"
         status=$?
         if [ "$status" -eq 0 ] || [ "$status" -eq 1 ]; then
-          node bin/write-github-summary.mjs "$report_file" "$GITHUB_STEP_SUMMARY"
+          node bin/write-github-summary.mjs < "$report_file" >> "$GITHUB_STEP_SUMMARY"
           summary_status=$?
           if [ "$summary_status" -ne 0 ]; then exit "$summary_status"; fi
           grep -F "Deployment Dash Intelligence" "$GITHUB_STEP_SUMMARY" >/dev/null
