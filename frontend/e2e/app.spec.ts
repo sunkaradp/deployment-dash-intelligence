@@ -81,3 +81,31 @@ test("multiple SARIF reports are combined without losing scanner attribution", a
   await expect(page.getByText(/Semgrep/).first()).toBeVisible();
   await expect(page.getByText(/2 finding\(s\) detected/)).toBeVisible();
 });
+
+
+test("landing page and analyzer remain usable on a phone viewport", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: /Ship with/i })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
+
+  await page.getByRole("button", { name: /Analyze a manifest/i }).click();
+  await expect(page.getByRole("heading", { name: /Know the risk/i })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
+
+  await page.getByRole("button", { name: /Analyze manifest/i }).click();
+  await expect(page.getByRole("heading", { name: /Readiness overview/i })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
+  await expect(page.getByRole("button", { name: /Export report/i })).toBeVisible();
+});
+
+test("landing page navigation and workspace do not overflow at narrow phone width", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: /Analyze a manifest/i })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
+
+  await page.getByRole("button", { name: /Analyze a manifest/i }).click();
+  await expect(page.getByRole("textbox", { name: /Kubernetes YAML manifest/i })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
+});
