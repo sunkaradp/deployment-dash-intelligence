@@ -87,6 +87,11 @@ def _mapping(value: Any) -> dict[str, Any]:
     return value if isinstance(value, dict) else {}
 
 
+def _is_number(value: Any) -> bool:
+    """Match JavaScript's number check without treating Python booleans as integers."""
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
 def _container_path(kind: str) -> str:
     return "spec.jobTemplate.spec.template.spec" if kind == "CronJob" else "spec.template.spec"
 
@@ -156,7 +161,7 @@ def analyze_documents(yaml_text: str) -> dict[str, Any]:
 
         if kind in {"Deployment", "StatefulSet"}:
             replicas = _mapping(raw.get("spec")).get("replicas", 1)
-            if isinstance(replicas, int) and replicas < 2:
+            if _is_number(replicas) and replicas < 2:
                 findings.append(Finding(
                     "SINGLE_REPLICA", "medium", "Single replica configured",
                     "Only one replica is configured, so a pod disruption may cause downtime.",
@@ -170,7 +175,7 @@ def analyze_documents(yaml_text: str) -> dict[str, Any]:
             if isinstance(ports, list):
                 for port_index, port_value in enumerate(ports):
                     port = _mapping(port_value)
-                    if isinstance(port.get("hostPort"), int) and port["hostPort"] > 0:
+                    if _is_number(port.get("hostPort")) and port["hostPort"] > 0:
                         findings.append(Finding(
                             "HOST_PORT_EXPOSED", "medium", "Host port exposed",
                             "The container binds a port directly on the Kubernetes node.",
@@ -253,7 +258,7 @@ def analyze_documents(yaml_text: str) -> dict[str, Any]:
                 ))
 
             effective_run_as_user = security.get("runAsUser", pod_security.get("runAsUser"))
-            if effective_run_as_user == 0:
+            if _is_number(effective_run_as_user) and effective_run_as_user == 0:
                 run_as_user_path = (
                     f"{path}.securityContext.runAsUser"
                     if "runAsUser" in security
