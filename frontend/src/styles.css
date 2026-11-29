@@ -478,3 +478,120 @@ html, body, #root { width: 100%; min-width: 320px; }
     transition: none !important;
   }
 }
+
+
+/* Continuous product motion: show the manifest-to-review signal moving through the system. */
+@keyframes dd-preview-scan {
+  0%, 12% { transform: translateY(0); opacity: 0; }
+  18% { opacity: .34; }
+  72% { opacity: .24; }
+  88%, 100% { transform: translateY(620%); opacity: 0; }
+}
+@keyframes dd-config-scan {
+  0%, 10% { left: -35%; opacity: 0; }
+  22%, 72% { opacity: .8; }
+  92%, 100% { left: 120%; opacity: 0; }
+}
+@keyframes dd-risk-ping {
+  0%, 70%, 100% { transform: scale(1); box-shadow: 0 0 0 0 transparent; }
+  9%, 23% { transform: scale(1.18); box-shadow: 0 0 0 5px #c96b5d20; }
+}
+@keyframes dd-pipeline-node {
+  0%, 100% { border-color: #dce2d8; box-shadow: 0 0 0 0 transparent; }
+  10%, 24% { border-color: #9caf88; box-shadow: 0 0 0 3px #91a97d22, 0 7px 18px #17211b0b; }
+}
+@keyframes dd-step-signal {
+  0%, 100% { left: 0; opacity: 0; }
+  12% { opacity: 1; }
+  82% { opacity: 1; }
+  96% { left: calc(100% - 6px); opacity: 0; }
+}
+@keyframes dd-step-breathe {
+  0%, 70%, 100% { border-color: #55685a; box-shadow: 0 0 0 0 transparent; }
+  10%, 22% { border-color: var(--acid); box-shadow: 0 0 0 4px #c5ef7518; }
+}
+
+.preview-window { position: relative; }
+.preview-window::after {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  top: -28%;
+  left: 0;
+  right: 0;
+  height: 23%;
+  pointer-events: none;
+  background: linear-gradient(180deg, transparent, #ffffff9c 48%, transparent);
+  opacity: 0;
+  animation: dd-preview-scan 9s ease-in-out 1.2s infinite;
+}
+.config-art { overflow: hidden; }
+.config-art::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  bottom: 0;
+  width: 28%;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, #a6bd8a35, transparent);
+  transform: skewX(-14deg);
+  animation: dd-config-scan 8s ease-in-out infinite;
+}
+.priority-art .priority-row i {
+  animation: dd-risk-ping 4.8s ease-in-out infinite;
+}
+.priority-art .priority-row:nth-child(2) i { animation-delay: 1.2s; }
+.priority-art .priority-row:nth-child(3) i { animation-delay: 2.4s; }
+.priority-art .priority-row:nth-child(4) i { animation-delay: 3.6s; }
+
+.workflow-art > div {
+  position: relative;
+  z-index: 1;
+  animation: dd-pipeline-node 6.6s ease-in-out infinite;
+}
+.workflow-art > div:nth-of-type(2) { animation-delay: 2.2s; }
+.workflow-art > div:nth-of-type(3) { animation-delay: 4.4s; }
+.workflow-art > i {
+  position: relative;
+  overflow: hidden;
+}
+.workflow-art > i::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #70965b;
+  box-shadow: 0 0 0 3px #70965b22, 0 0 10px #70965b88;
+  transform: translateY(-50%);
+  animation: dd-step-signal 3.3s ease-in-out infinite;
+}
+.workflow-art > i:nth-of-type(2)::after { animation-delay: 3.3s; }
+
+.workflow-step > span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding-top: 0;
+  border: 1px solid #55685a;
+  background: #17211b;
+  animation: dd-step-breathe 6.6s ease-in-out infinite;
+}
+.workflow-step:nth-child(2) > span { animation-delay: 2.2s; }
+.workflow-step:nth-child(3) > span { animation-delay: 4.4s; }
+
+@media (prefers-reduced-motion: reduce) {
+  .preview-window::after,
+  .config-art::after,
+  .priority-art .priority-row i,
+  .workflow-art > div,
+  .workflow-art > i::after,
+  .workflow-step > span {
+    animation: none !important;
+  }
+}
