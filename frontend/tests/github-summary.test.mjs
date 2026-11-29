@@ -7,7 +7,7 @@ test("renders severity counts and neutralizes Markdown", () => {
   assert.match(summary, /\| 0 \| 1 \| 0 \| 0 \| 0 \|/);
   assert.ok(summary.includes("PRIVILEGED\\_CONTAINER"));
   assert.doesNotMatch(summary, /\[details\]\(https:\/\/evil\.example\)/);
-  assert.match(summary, /Advisory manifest analysis only/);
+  assert.match(summary, /does not assess runtime state/);
 });
 test("reports parse errors and caps findings", () => {
   const findings = Array.from({ length: 55 }, (_, index) => ({ severity: "low", rule_id: "RULE_" + index, path: "path", recommendation: "review" }));
@@ -17,3 +17,6 @@ test("reports parse errors and caps findings", () => {
   assert.doesNotMatch(summary, /RULE_54/);
 });
 test("rejects malformed report shapes", () => { assert.throws(() => renderSummary({}), /reports array/); });
+
+
+test("summary shows the source scanner for imported findings", () => { const summary = renderSummary({ reports: [{ file: "scan.sarif", scanner_name: "Multiple scanners", findings: [{ severity: "high", scanner_name: "CodeQL", rule_id: "RULE", resource: "src/app.ts", path: "src/app.ts:8", recommendation: "Review" }] }] }); assert.match(summary, /\| Severity \| Scanner \| Rule/); assert.match(summary, /\| high \| CodeQL \|/); });

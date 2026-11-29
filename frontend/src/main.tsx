@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from "react";
-import { analyzeYaml, proposedFix, type Analysis, type Severity } from "./analyzer";
+import { analyzeYaml, proposedFix, type Analysis, type Finding, type Severity } from "./analyzer";
 import { analysisFromSarif } from "./sarif";
 import { createRoot } from "react-dom/client";
 import { AlertCircle, AlertTriangle, ArrowDownToLine, ArrowRight, CheckCircle2, Clipboard, FileCode2, Gauge, Info, Layers3, LockKeyhole, Play, RotateCcw, ShieldAlert, ShieldCheck, Sparkles, Terminal, Upload, X } from "lucide-react";
@@ -7,6 +7,8 @@ import "./styles.css";
 
 function obj(value: unknown): Record<string, any> { return value !== null && typeof value === "object" && !Array.isArray(value) ? value as Record<string, any> : {}; }
 const MAX_INPUT_BYTES = 1_000_000;
+const MAX_SARIF_FILES = 10;
+const MAX_SARIF_BATCH_BYTES = 5_000_000;
 const SAMPLE = `apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -74,6 +76,7 @@ spec:
             runAsNonRoot: true
             allowPrivilegeEscalation: false
 `;
+function findingKey(item: Finding) { return [item.scanner_name || "", item.rule_id, item.path, item.message].join("::"); }
 function App() {
   const [view, setView] = useState<"home" | "workspace">("home");
   const [yaml, setYaml] = useState(SAMPLE);
@@ -86,14 +89,14 @@ function App() {
   const [selected, setSelected] = useState("");
   const [fileName, setFileName] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
-  const visible = useMemo(() => analysis ? analysis.findings.filter((item) => (filter === "all" || item.severity === filter) && (resourceFilter === "all" || item.resource === resourceFilter) && (ruleFilter === "all" || item.rule_id === ruleFilter) && (!search.trim() || [item.title,item.message,item.path,item.rule_id,item.resource,item.container,item.namespace].join(" ").toLowerCase().includes(search.trim().toLowerCase()))) : [], [analysis, filter, resourceFilter, ruleFilter, search]);
+  const visible = useMemo(() => analysis ? analysis.findings.filter((item) => (filter === "all" || item.severity === filter) && (resourceFilter === "all" || item.resource === resourceFilter) && (ruleFilter === "all" || item.rule_id === ruleFilter) && (!search.trim() || [item.title,item.message,item.path,item.rule_id,item.resource,item.container,item.namespace,item.scanner_name,item.scanner_version].join(" ").toLowerCase().includes(search.trim().toLowerCase()))) : [], [analysis, filter, resourceFilter, ruleFilter, search]);
   const resources = useMemo(() => analysis ? Array.from(new Set(analysis.findings.map((item) => item.resource || "Workload not specified"))) : [], [analysis]);
   const rules = useMemo(() => analysis ? Array.from(new Set(analysis.findings.map((item) => item.rule_id))) : [], [analysis]);
   const activeFilterCount = Number(filter !== "all") + Number(resourceFilter !== "all") + Number(ruleFilter !== "all") + Number(Boolean(search.trim()));
   function resetFilters() { setFilter("all"); setResourceFilter("all"); setRuleFilter("all"); setSearch(""); }
-  const selectedFinding = visible.find((item) => item.rule_id + item.path === selected) || visible[0];
+  const selectedFinding = visible.find((item) => findingKey(item) === selected) || visible[0];
   function run() {
-    try { const result = analyzeYaml(yaml); setAnalysis(result); setError(""); setFilter("all"); setSearch(""); setResourceFilter("all"); setRuleFilter("all"); setSelected(result.findings[0] ? result.findings[0].rule_id + result.findings[0].path : ""); }
+    try { const result = analyzeYaml(yaml); setAnalysis(result); setError(""); setFilter("all"); setSearch(""); setResourceFilter("all"); setRuleFilter("all"); setSelected(result.findings[0] ? findingKey(result.findings[0]) : ""); }
     catch (err) { setAnalysis(null); setError(err instanceof Error ? err.message : "Analysis failed."); }
   }
   function loadFile(file?: File) {
@@ -117,7 +120,7 @@ function App() {
             setAnalysis(imported);
             setFilter("all");
             setSearch(""); setResourceFilter("all"); setRuleFilter("all");
-            setSelected(imported.findings[0] ? imported.findings[0].rule_id + imported.findings[0].path : "");
+            setSelected(imported.findings[0] ? findingKey(imported.findings[0]) : "");
           } else {
             // JSON is valid YAML syntax too; allow Kubernetes JSON manifests.
             setYaml(content);
@@ -135,6 +138,55 @@ function App() {
     };
     reader.onerror = () => setError("The selected file could not be read.");
     reader.readAsText(file);
+  }
+  async function loadFiles(fileList: FileList | null) {
+    const files = Array.from(fileList || []);
+    if (files.length === 0) return;
+    if (files.length === 1) { loadFile(files[0]); return; }
+    if (files.length > MAX_SARIF_FILES) {
+      setAnalysis(null);
+      setError("Select no more than " + MAX_SARIF_FILES + " SARIF reports at once.");
+      return;
+    }
+    if (files.some((file) => !/\.(sarif|json)$/i.test(file.name))) {
+      setAnalysis(null);
+      setError("Multi-file import supports SARIF/JSON scanner reports only. Import a single YAML/JSON manifest separately.");
+      return;
+    }
+    const totalBytes = files.reduce((total, file) => total + file.size, 0);
+    if (files.some((file) => file.size > MAX_INPUT_BYTES) || totalBytes > MAX_SARIF_BATCH_BYTES) {
+      setAnalysis(null);
+      setError("Each report must be at most 1 MB and the combined batch must be at most 5 MB.");
+      return;
+    }
+    try {
+      const reports = await Promise.all(files.map(async (file) => {
+        const content = await file.text();
+        if (content.includes("\u0000")) throw new Error(file.name + " appears to be a binary file.");
+        let parsed: unknown;
+        try { parsed = JSON.parse(content); }
+        catch { throw new Error(file.name + " is not valid SARIF/JSON."); }
+        const report = obj(parsed);
+        if (report.version !== "2.1.0" || !Array.isArray(report.runs) || report.runs.length === 0) {
+          throw new Error(file.name + " must contain a SARIF 2.1.0 report with a non-empty runs array.");
+        }
+        return report;
+      }));
+      const runs = reports.flatMap((report) => report.runs);
+      if (runs.length > 50) throw new Error("Combined SARIF reports exceed the 50-run safety limit.");
+      const imported = analysisFromSarif({ version: "2.1.0", runs });
+      setAnalysis(imported);
+      setFilter("all");
+      setSearch("");
+      setResourceFilter("all");
+      setRuleFilter("all");
+      setSelected(imported.findings[0] ? findingKey(imported.findings[0]) : "");
+      setFileName(files.length + " SARIF reports");
+      setError("");
+    } catch (err) {
+      setAnalysis(null);
+      setError(err instanceof Error ? err.message : "Could not import the selected scanner reports.");
+    }
   }
   function exportReport() {
     if (!analysis) return;
@@ -208,7 +260,7 @@ function App() {
           <div className="panel-head"><div className="panel-title"><span className="panel-icon"><FileCode2 size={17}/></span><div><h2>Manifest input</h2><p>Paste YAML or upload a file</p></div></div><div className="file-pill"><i/> {fileName || "deployment.yaml"}</div></div>
           <div className="editor-toolbar"><span><b>Y</b> YAML</span><div className="editor-tools"><button onClick={() => { setYaml(SAMPLE); setFileName(""); setAnalysis(null); setError(""); }}><RotateCcw size={13}/> Risky sample</button><button onClick={() => { setYaml(CLEAN_SAMPLE); setFileName(""); setAnalysis(null); setError(""); }}><CheckCircle2 size={13}/> Clean sample</button><button onClick={() => { setYaml(""); setFileName(""); setAnalysis(null); setError(""); }}><X size={13}/> Clear</button></div></div>
           <div className="code-wrap"><div className="line-numbers">{yaml.split("\n").map((_, i) => <span key={i}>{i + 1}</span>)}</div><textarea spellCheck={false} aria-label="Kubernetes YAML manifest" value={yaml} onChange={(e) => { setYaml(e.target.value); setAnalysis(null); setError(""); }} placeholder={"apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: my-app"}/></div>
-          <div className="editor-bottom"><button onClick={() => fileRef.current?.click()}><Upload size={15}/> Upload YAML / JSON / SARIF</button><input ref={fileRef} type="file" accept=".yaml,.yml,.sarif,.json,.txt,text/yaml,application/json,text/plain,application/x-yaml" hidden onChange={(e) => { const file = e.target.files?.[0]; loadFile(file); e.currentTarget.value = ""; }}/><span>{yaml.split("\n").length} lines · {new Blob([yaml]).size.toLocaleString()} bytes</span></div>
+          <div className="editor-bottom"><button onClick={() => fileRef.current?.click()}><Upload size={15}/> Upload YAML / JSON / SARIF</button><input ref={fileRef} type="file" multiple accept=".yaml,.yml,.sarif,.json,.txt,text/yaml,application/json,text/plain,application/x-yaml" hidden onChange={(e) => { void loadFiles(e.currentTarget.files); e.currentTarget.value = ""; }}/><span>{yaml.split("\n").length} lines · {new Blob([yaml]).size.toLocaleString()} bytes</span></div>
           {error && <div className="error-banner"><AlertCircle size={16}/>{error}</div>}
           <button className="analyze-btn" onClick={run}><Play size={16} fill="currentColor"/> Analyze manifest <ArrowRight size={16}/></button>
           <div className="editor-footnote"><LockKeyhole size={12}/> Analysis runs locally in this browser. Your YAML is not uploaded.</div>
@@ -222,8 +274,8 @@ function App() {
               </div>
               <div className="findings-panel panel"><div className="findings-head"><div><h2>Findings <span>{visible.length === analysis.findings.length ? "All " + analysis.findings.length : visible.length + " of " + analysis.findings.length}</span></h2><p>{activeFilterCount ? activeFilterCount + " active filter" + (activeFilterCount === 1 ? "" : "s") + " · " : ""}Search and filter scanner results by severity, resource or control</p></div><button className="filter-btn" disabled={activeFilterCount === 0} onClick={resetFilters}>Reset filters <RotateCcw size={12}/></button></div><div className="finding-filters"><input aria-label="Search findings" placeholder="Search title, path, message…" value={search} onChange={(e) => setSearch(e.target.value)}/><select aria-label="Filter by resource" value={resourceFilter} onChange={(e) => setResourceFilter(e.target.value)}><option value="all">All resources</option>{resources.map((item) => <option key={item} value={item}>{item}</option>)}</select><select aria-label="Filter by control" value={ruleFilter} onChange={(e) => setRuleFilter(e.target.value)}><option value="all">All controls</option>{rules.map((item) => <option key={item} value={item}>{item}</option>)}</select></div>{activeFilterCount > 0 && <div className="active-filter-bar"><span className="active-filter-label">ACTIVE FILTERS</span>{filter !== "all" && <button className="filter-chip" onClick={() => setFilter("all")}>Severity: {filter} <X size={11}/></button>}{resourceFilter !== "all" && <button className="filter-chip" onClick={() => setResourceFilter("all")}>Resource: {resourceFilter} <X size={11}/></button>}{ruleFilter !== "all" && <button className="filter-chip" onClick={() => setRuleFilter("all")}>Control: {ruleFilter} <X size={11}/></button>}{search.trim() && <button className="filter-chip" onClick={() => setSearch("")}>Search: “{search.trim()}” <X size={11}/></button>}<button className="clear-filter-link" onClick={resetFilters}>Clear all</button></div>}
                 {visible.length === 0 ? <div className="no-findings"><CheckCircle2 size={22}/><strong>No findings in this category</strong><span>Nothing to review here.</span></div> :
-                  <div className="finding-list">{visible.map((item) => <button key={item.rule_id + item.path} className={"finding-item " + (selectedFinding === item ? "selected" : "")} onClick={() => setSelected(item.rule_id + item.path)}><span className={"finding-symbol " + item.severity}>{item.severity === "critical" || item.severity === "high" ? <AlertTriangle size={15}/> : <Info size={15}/>}</span><span className="finding-main"><strong>{item.title}</strong><small>{item.resource || "Resource not specified"}{item.container ? " · " + item.container : ""} · {item.path}</small></span><span className={"severity-tag " + item.severity}>{item.severity}</span><ArrowRight size={14} className="finding-arrow"/></button>)}</div>}
-                {selectedFinding && <div className="finding-detail"><div className="detail-top"><span>SELECTED FINDING</span><code>{selectedFinding.rule_id}</code></div><h3>{selectedFinding.title}</h3><p>{selectedFinding.message}</p><div className="resource-meta"><span><b>Resource</b>{selectedFinding.resource || "Not provided by scanner"}</span>{selectedFinding.container && <span><b>Container</b>{selectedFinding.container}</span>}<span><b>Namespace</b>{selectedFinding.namespace || "Not provided by scanner"}</span></div><div className="detail-path"><Terminal size={13}/><code>{selectedFinding.path}</code><button title="Copy path" onClick={() => navigator.clipboard?.writeText(selectedFinding.path)}><Clipboard size={13}/></button></div><div className="recommendation"><span><Sparkles size={14}/> RECOMMENDATION</span><p>{selectedFinding.recommendation}</p>{selectedFinding.help_uri && <a className="control-link" href={selectedFinding.help_uri} target="_blank" rel="noreferrer">Open scanner control documentation <ArrowRight size={12}/></a>}</div>{analysis.source === "yaml" && proposedFix(selectedFinding) && <div className="fix-preview"><div className="fix-preview-head"><span><FileCode2 size={14}/> PROPOSED YAML PATCH</span><button onClick={() => navigator.clipboard?.writeText(proposedFix(selectedFinding)!.yaml)}><Clipboard size={13}/> Copy snippet</button></div><pre><code>{proposedFix(selectedFinding)!.yaml}</code></pre><p>{proposedFix(selectedFinding)!.note}</p><small>This is a context snippet, not an automatic edit to your manifest. Merge it into the existing field and review before deployment.</small></div>}</div>}
+                  <div className="finding-list">{visible.map((item) => <button key={findingKey(item)} className={"finding-item " + (selectedFinding === item ? "selected" : "")} onClick={() => setSelected(findingKey(item))}><span className={"finding-symbol " + item.severity}>{item.severity === "critical" || item.severity === "high" ? <AlertTriangle size={15}/> : <Info size={15}/>}</span><span className="finding-main"><strong>{item.title}</strong><small>{item.resource || "Resource not specified"}{item.container ? " · " + item.container : ""} · {item.path}{analysis.source === "sarif" && item.scanner_name ? " · " + item.scanner_name : ""}</small></span><span className={"severity-tag " + item.severity}>{item.severity}</span><ArrowRight size={14} className="finding-arrow"/></button>)}</div>}
+                {selectedFinding && <div className="finding-detail"><div className="detail-top"><span>SELECTED FINDING</span><code>{selectedFinding.rule_id}</code></div><h3>{selectedFinding.title}</h3><p>{selectedFinding.message}</p><div className="resource-meta"><span><b>Resource</b>{selectedFinding.resource || "Not provided by scanner"}</span>{selectedFinding.container && <span><b>Container</b>{selectedFinding.container}</span>}<span><b>Namespace</b>{selectedFinding.namespace || "Not provided by scanner"}</span>{analysis.source === "sarif" && <span><b>Scanner</b>{selectedFinding.scanner_name || analysis.scanner_name || "Not provided"}</span>}{analysis.source === "sarif" && selectedFinding.scanner_version && <span><b>Scanner version</b>{selectedFinding.scanner_version}</span>}{analysis.source === "sarif" && selectedFinding.source_severity && <span><b>Source severity</b>{selectedFinding.source_severity}</span>}{analysis.source === "sarif" && selectedFinding.source_level && <span><b>SARIF level</b>{selectedFinding.source_level}</span>}{analysis.source === "sarif" && selectedFinding.source_security_score !== undefined && <span><b>Source security score</b>{selectedFinding.source_security_score.toFixed(1)}/10</span>}</div><div className="detail-path"><Terminal size={13}/><code>{selectedFinding.path}</code><button title="Copy path" onClick={() => navigator.clipboard?.writeText(selectedFinding.path)}><Clipboard size={13}/></button></div><div className="recommendation"><span><Sparkles size={14}/> RECOMMENDATION</span><p>{selectedFinding.recommendation}</p>{selectedFinding.help_uri && <a className="control-link" href={selectedFinding.help_uri} target="_blank" rel="noreferrer">Open scanner control documentation <ArrowRight size={12}/></a>}</div>{analysis.source === "yaml" && proposedFix(selectedFinding) && <div className="fix-preview"><div className="fix-preview-head"><span><FileCode2 size={14}/> PROPOSED YAML PATCH</span><button onClick={() => navigator.clipboard?.writeText(proposedFix(selectedFinding)!.yaml)}><Clipboard size={13}/> Copy snippet</button></div><pre><code>{proposedFix(selectedFinding)!.yaml}</code></pre><p>{proposedFix(selectedFinding)!.note}</p><small>This is a context snippet, not an automatic edit to your manifest. Merge it into the existing field and review before deployment.</small></div>}</div>}
               </div>
             </>}
         </div>

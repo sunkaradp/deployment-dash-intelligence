@@ -1,8 +1,8 @@
 name: Deploy Dash Kubernetes manifest review
-description: Scan Kubernetes YAML with Deploy Dash and fail on findings.
+description: Review Kubernetes manifests and SARIF scanner reports with Deploy Dash; optionally fail on findings.
 inputs:
   path:
-    description: File or directory containing YAML/JSON Kubernetes manifests
+    description: File or directory containing YAML/JSON Kubernetes manifests or SARIF 2.1.0 reports
     required: false
     default: .
   fail-on-findings:
@@ -28,7 +28,7 @@ runs:
       shell: bash
       working-directory: ${{ github.action_path }}/../../../frontend
       run: npm run build:cli
-    - name: Scan Kubernetes manifests
+    - name: Review manifest and scanner reports
       shell: bash
       working-directory: ${{ github.action_path }}/../../../frontend
       env:
@@ -49,7 +49,7 @@ runs:
           summary_status=$?
           if [ "$summary_status" -ne 0 ]; then exit "$summary_status"; fi
           grep -F "Deployment Dash Intelligence" "$GITHUB_STEP_SUMMARY" >/dev/null
-          grep -F "Files scanned:" "$GITHUB_STEP_SUMMARY" >/dev/null
+          grep -F "Inputs reviewed:" "$GITHUB_STEP_SUMMARY" >/dev/null
           grep -F "| Critical | High | Medium | Low | Errors |" "$GITHUB_STEP_SUMMARY" >/dev/null
           if [ "$DEPLOYDASH_OUTPUT" = "json" ]; then cat "$report_file"; else node bin/deploydash.mjs "$scan_path"; status=$?; fi
         fi

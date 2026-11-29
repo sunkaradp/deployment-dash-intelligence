@@ -13,7 +13,8 @@ export function analysisFromSarif(raw: unknown): Analysis {
 
   const findings: Finding[] = [];
   const seen = new Set<string>();
-  const manifestsWithFindings = new Set<string>();
+  const artifactUrisWithFindings = new Set<string>();
+  const scannerNames = new Set<string>();
 
   let importedResultCount = 0;
   let importedRuleCount = 0;
@@ -24,6 +25,8 @@ export function analysisFromSarif(raw: unknown): Analysis {
     const tool = record(run.tool, "tool");
     const driver = record(tool.driver, "driver");
     const runScannerName = boundedText(driver.name || "External scanner", "tool name", 256) || "External scanner";
+    const runScannerVersion = boundedText(driver.semanticVersion || driver.version, "tool version", 128) || undefined;
+    scannerNames.add(runScannerName);
     if (!primaryScannerSet) { primaryScannerName = runScannerName; primaryScannerSet = true; }
     if (driver.rules != null && !Array.isArray(driver.rules)) throw new Error("SARIF rules must be an array.");
     const rules = (driver.rules || []).map((rule: unknown, index: number) => record(rule, "rule " + (index + 1)));
@@ -44,14 +47,19 @@ export function analysisFromSarif(raw: unknown): Analysis {
       const descriptor = rulesById.get(ruleId) || (ruleIndex >= 0 && ruleIndex < rules.length ? rules[ruleIndex] : undefined) || {};
       const resultProperties = result.properties == null ? {} : record(result.properties, "result properties");
       const ruleProperties = descriptor.properties == null ? {} : record(descriptor.properties, "rule properties");
-      const level = String(result.level || obj(descriptor.defaultConfiguration).level || "warning").toLowerCase();
-      const severityText = String(
-        resultProperties.severity || resultProperties.controlSeverity ||
-        ruleProperties.severity || ruleProperties.controlSeverity || ""
-      ).toLowerCase();
-      const securitySeverity = Number(
-        resultProperties["security-severity"] || ruleProperties["security-severity"] || 0
-      );
+      const rawLevel = result.level ?? obj(descriptor.defaultConfiguration).level;
+      const sourceLevel = rawLevel == null ? undefined : boundedText(rawLevel, "result level", 64) || undefined;
+      const level = (sourceLevel || "warning").toLowerCase();
+      const rawSourceSeverity = resultProperties.severity ?? resultProperties.controlSeverity ??
+        ruleProperties.severity ?? ruleProperties.controlSeverity;
+      const sourceSeverity = rawSourceSeverity == null ? undefined : boundedText(rawSourceSeverity, "source severity", 64) || undefined;
+      const severityText = (sourceSeverity || "").toLowerCase();
+      const rawSecurityScore = resultProperties["security-severity"] ?? ruleProperties["security-severity"];
+      const parsedSecurityScore = typeof rawSecurityScore === "number" ? rawSecurityScore
+        : typeof rawSecurityScore === "string" && rawSecurityScore.trim() !== "" ? Number(rawSecurityScore) : NaN;
+      const sourceSecurityScore = Number.isFinite(parsedSecurityScore) && parsedSecurityScore >= 0 && parsedSecurityScore <= 10
+        ? parsedSecurityScore : undefined;
+      const securitySeverity = sourceSecurityScore ?? 0;
       const severity: Severity = /critical/.test(severityText) || securitySeverity >= 9 ? "critical"
         : /high/.test(severityText) || securitySeverity >= 7 || level === "error" ? "high"
         : /low|info/.test(severityText) || level === "note" ? "low" : "medium";
@@ -67,10 +75,10 @@ export function analysisFromSarif(raw: unknown): Analysis {
         obj(result.message).text || obj(descriptor.shortDescription).text || ruleId,
         "result message", 4_096
       );
-      const key = ruleId + "|" + path + "|" + message;
+      const key = runScannerName + "|" + ruleId + "|" + path + "|" + message;
       if (seen.has(key)) continue;
       seen.add(key);
-      manifestsWithFindings.add(uri);
+      artifactUrisWithFindings.add(uri);
 
       const affectedResources = boundedText(resultProperties.affectedResources, "affected resources", 4_096);
       const affectedFields = boundedText(resultProperties.affectedFields, "affected fields", 4_096);
@@ -100,6 +108,11 @@ export function analysisFromSarif(raw: unknown): Analysis {
         resource,
         container,
         namespace: namespace || undefined,
+        scanner_name: runScannerName,
+        scanner_version: runScannerVersion,
+        source_severity: sourceSeverity,
+        source_level: sourceLevel,
+        source_security_score: sourceSecurityScore,
         points: severity === "critical" ? 25 : severity === "high" ? 15 : severity === "medium" ? 8 : 4,
       });
     }
@@ -112,11 +125,11 @@ export function analysisFromSarif(raw: unknown): Analysis {
 
   return {
     source: "sarif",
-    scanner_name: primaryScannerName,
+    scanner_name: scannerNames.size > 1 ? "Multiple scanners" : primaryScannerName,
     risk_score: score,
     risk_level: risk,
-    summary: { workloads_analyzed: manifestsWithFindings.size, documents_ignored: 0, findings: findings.length, by_severity: bySeverity },
+    summary: { workloads_analyzed: artifactUrisWithFindings.size, documents_ignored: 0, findings: findings.length, by_severity: bySeverity },
     findings,
-    disclaimer: "Imported SARIF results. The count represents manifest files with findings; severity is mapped for display and the score is a local heuristic, not the scanner's compliance score.",
+    disclaimer: "Imported SARIF results. The count represents unique artifact files with findings; source scanner identity and severity are retained where supplied. The 0–100 indicator is a local heuristic, not a scanner score or compliance rating.",
   };
 }
