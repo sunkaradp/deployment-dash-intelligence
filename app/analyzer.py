@@ -137,7 +137,7 @@ def analyze_documents(yaml_text: str) -> dict[str, Any]:
             continue
 
         kind = raw.get("kind")
-        if kind not in SUPPORTED_KINDS:
+        if not isinstance(kind, str) or kind not in SUPPORTED_KINDS:
             ignored += 1
             continue
 
