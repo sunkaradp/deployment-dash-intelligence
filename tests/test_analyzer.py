@@ -424,3 +424,36 @@ def test_typescript_and_python_engines_match_shared_fixtures():
         assert typescript_report["risk_score"] == python_result["risk_score"], fixture.name
         assert typescript_report["risk_level"] == python_result["risk_level"], fixture.name
         assert typescript_report["summary"] == python_result["summary"], fixture.name
+
+
+def test_init_containers_receive_same_security_and_image_checks():
+    result = analyze_documents("""
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: init-risk
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: init-risk
+  template:
+    metadata:
+      labels:
+        app: init-risk
+    spec:
+      containers:
+        - name: app
+          image: example/app:1.0.0
+      initContainers:
+        - name: setup
+          image: example/setup:latest
+          securityContext:
+            privileged: true
+""")
+    privileged = next(item for item in result["findings"] if item["rule_id"] == "PRIVILEGED_CONTAINER")
+    assert privileged["path"].endswith("initContainers[0].securityContext.privileged")
+    assert any(
+        item["rule_id"] == "MUTABLE_IMAGE_TAG" and "initContainers[0]" in item["path"]
+        for item in result["findings"]
+    )
