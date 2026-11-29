@@ -193,14 +193,14 @@ def analyze_documents(yaml_text: str) -> dict[str, Any]:
             requests = _mapping(resources.get("requests"))
             limits = _mapping(resources.get("limits"))
 
-            if not requests.get("cpu") or not requests.get("memory"):
+            if not _js_truthy(requests.get("cpu")) or not _js_truthy(requests.get("memory")):
                 findings.append(Finding(
                     "MISSING_RESOURCE_REQUESTS", "medium", "Resource requests incomplete",
                     "CPU and memory requests help the scheduler place workloads predictably.",
                     f"{path}.resources.requests",
                     "Set realistic CPU and memory requests based on observed usage.", 8,
                 ))
-            if not limits.get("memory"):
+            if not _js_truthy(limits.get("memory")):
                 findings.append(Finding(
                     "MISSING_MEMORY_LIMIT", "medium", "Memory limit missing",
                     "Without a memory limit, this container can consume node memory without a per-container cap.",
@@ -293,7 +293,10 @@ def analyze_documents(yaml_text: str) -> dict[str, Any]:
             if not _js_truthy(container_seccomp):
                 container_seccomp = pod_security.get("seccompProfile")
             effective_seccomp = _mapping(container_seccomp)
-            if effective_seccomp.get("type") not in {"RuntimeDefault", "Localhost"}:
+            seccomp_type = effective_seccomp.get("type")
+            if not _js_truthy(seccomp_type):
+                seccomp_type = ""
+            if str(seccomp_type) not in {"RuntimeDefault", "Localhost"}:
                 seccomp_path = (
                     f"{path}.securityContext.seccompProfile"
                     if "seccompProfile" in security
@@ -358,7 +361,7 @@ def analyze_documents(yaml_text: str) -> dict[str, Any]:
         if isinstance(volumes, list):
             for volume_index, volume_value in enumerate(volumes):
                 volume = _mapping(volume_value)
-                if _mapping(volume.get("hostPath")).get("path"):
+                if _js_truthy(_mapping(volume.get("hostPath")).get("path")):
                     findings.append(Finding(
                         "HOST_PATH_VOLUME", "high", "Host path volume mounted",
                         "The pod references a path on the node filesystem.",
