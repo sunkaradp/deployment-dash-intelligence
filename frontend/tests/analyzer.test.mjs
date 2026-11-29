@@ -191,7 +191,7 @@ spec:
   const privileged = result.findings.find((finding) => finding.rule_id === "PRIVILEGED_CONTAINER");
   const mutable = result.findings.find((finding) => finding.rule_id === "MUTABLE_IMAGE_TAG" && finding.path.includes("initContainers"));
   assert.ok(privileged);
-  assert.match(privileged.path, /initContainers\\[0\\]\\.securityContext\\.privileged$/);
+  assert.match(privileged.path, /initContainers\[0\]\.securityContext\.privileged$/);
   assert.ok(mutable);
   assert.equal(privileged.container, "setup");
 });
