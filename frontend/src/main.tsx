@@ -148,7 +148,7 @@ function App() {
       setError("Select no more than " + MAX_SARIF_FILES + " SARIF reports at once.");
       return;
     }
-    if (files.some((file) => !/\\.(sarif|json)$/i.test(file.name))) {
+    if (files.some((file) => !/\.(sarif|json)$/i.test(file.name))) {
       setAnalysis(null);
       setError("Multi-file import supports SARIF/JSON scanner reports only. Import a single YAML/JSON manifest separately.");
       return;
@@ -162,7 +162,7 @@ function App() {
     try {
       const reports = await Promise.all(files.map(async (file) => {
         const content = await file.text();
-        if (content.includes("\\u0000")) throw new Error(file.name + " appears to be a binary file.");
+        if (content.includes("\u0000")) throw new Error(file.name + " appears to be a binary file.");
         let parsed: unknown;
         try { parsed = JSON.parse(content); }
         catch { throw new Error(file.name + " is not valid SARIF/JSON."); }
