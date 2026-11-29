@@ -109,3 +109,16 @@ test("landing page navigation and workspace do not overflow at narrow phone widt
   await expect(page.getByRole("textbox", { name: /Kubernetes YAML manifest/i })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
 });
+
+
+test("marketing site uses motion and respects reduced-motion preferences", async ({ page }) => {
+  await page.goto("/");
+  const orbit = page.locator(".orbit-one");
+  await expect(orbit).toBeVisible();
+  const normalMotion = await orbit.evaluate((element) => getComputedStyle(element).animationName);
+  expect(normalMotion).not.toBe("none");
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const reducedMotion = await orbit.evaluate((element) => getComputedStyle(element).animationDuration);
+  expect(reducedMotion).toBe("1e-05s");
+});
