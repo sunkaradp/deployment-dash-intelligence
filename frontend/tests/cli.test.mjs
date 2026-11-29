@@ -103,6 +103,7 @@ test("CLI enforces a combined byte limit across many individually valid-sized in
   try {
     const files = Array.from({ length: 21 }, (_, index) => {
       const file = path.join(directory, "report-" + index + ".sarif");
+      writeFileSync(file, "");
       truncateSync(file, 1_000_000);
       return file;
     });
