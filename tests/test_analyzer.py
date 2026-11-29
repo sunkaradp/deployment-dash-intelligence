@@ -424,3 +424,32 @@ def test_typescript_and_python_engines_match_shared_fixtures():
         assert typescript_report["risk_score"] == python_result["risk_score"], fixture.name
         assert typescript_report["risk_level"] == python_result["risk_level"], fixture.name
         assert typescript_report["summary"] == python_result["summary"], fixture.name
+
+
+def test_empty_probe_objects_are_reported_as_missing():
+    result = analyze_documents("""
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: empty-probes
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: empty-probes
+  template:
+    metadata:
+      labels:
+        app: empty-probes
+    spec:
+      containers:
+        - name: app
+          image: example/app:1.0.0
+          readinessProbe: {}
+          livenessProbe: {}
+""")
+    probe_findings = {
+        item["rule_id"] for item in result["findings"]
+        if item["rule_id"] in {"MISSING_READINESSPROBE", "MISSING_LIVENESSPROBE"}
+    }
+    assert probe_findings == {"MISSING_READINESSPROBE", "MISSING_LIVENESSPROBE"}
