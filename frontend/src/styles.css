@@ -374,3 +374,107 @@ html, body, #root { width: 100%; min-width: 320px; }
   .trust-grid > div:hover, .workflow-step:hover,
   .hero-secondary:hover { transform: none; }
 }
+
+
+/* Second motion pass: the analyzer reacts as a workspace, not a static form. */
+@keyframes dd-workspace-enter {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes dd-workspace-header {
+  from { opacity: 0; transform: translateY(9px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes dd-result-arrive {
+  from { opacity: 0; transform: translateY(15px) scale(.992); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes dd-score-arrive {
+  from { opacity: .35; transform: scale(.86) rotate(-18deg); }
+  to { opacity: 1; transform: scale(1) rotate(0); }
+}
+@keyframes dd-inspector-arrive {
+  from { opacity: 0; transform: translateY(9px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes dd-row-arrive {
+  from { opacity: 0; transform: translateX(12px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@keyframes dd-recommendation-sweep {
+  0%, 72% { transform: translateX(-130%); opacity: 0; }
+  78% { opacity: .5; }
+  100% { transform: translateX(150%); opacity: 0; }
+}
+@keyframes dd-focus-ring {
+  0%, 100% { box-shadow: inset 0 0 0 1px #91bca8; }
+  50% { box-shadow: inset 0 0 0 2px #91bca866; }
+}
+
+.app-shell { animation: dd-workspace-enter .52s cubic-bezier(.2,.72,.2,1) both; }
+.app-shell .page-intro { animation: dd-workspace-header .58s .06s cubic-bezier(.2,.72,.2,1) both; }
+.editor-panel { transition: border-color .24s ease, box-shadow .24s ease; }
+.editor-panel:focus-within { border-color: #b7d3c5; box-shadow: 0 0 0 3px #dcebe333, 0 8px 24px #1726330a; }
+.editor-tools button { transition: color .18s ease, transform .18s ease; }
+.editor-tools button:hover { transform: translateY(-1px); }
+.analyze-btn { position: relative; overflow: hidden; transition: transform .2s ease, box-shadow .2s ease, background .2s ease; }
+.analyze-btn:hover { box-shadow: 0 7px 17px #176b5830; transform: translateY(-1px); }
+.analyze-btn:active { transform: translateY(1px) scale(.995); }
+.analyze-btn svg:last-child { transition: transform .22s ease; }
+.analyze-btn:hover svg:last-child { transform: translateX(4px); }
+
+.score-panel { animation: dd-result-arrive .52s cubic-bezier(.2,.72,.2,1) both; }
+.findings-panel { animation: dd-result-arrive .58s .08s cubic-bezier(.2,.72,.2,1) both; }
+.score-ring { animation: dd-score-arrive .8s .12s cubic-bezier(.16,.8,.25,1) both; }
+.score-description { animation: dd-workspace-header .54s .2s ease both; }
+.severity-stat { transition: transform .18s ease, border-color .2s ease, background .2s ease, box-shadow .2s ease; }
+.severity-stat:hover { transform: translateY(-2px); box-shadow: 0 4px 10px #1726330b; }
+.severity-stat:active { transform: translateY(0) scale(.98); }
+
+.finding-item { position: relative; transition: background .2s ease, padding .2s ease, box-shadow .2s ease; }
+.finding-item:nth-child(1) { animation: dd-row-arrive .42s .08s ease both; }
+.finding-item:nth-child(2) { animation: dd-row-arrive .42s .13s ease both; }
+.finding-item:nth-child(3) { animation: dd-row-arrive .42s .18s ease both; }
+.finding-item:nth-child(4) { animation: dd-row-arrive .42s .23s ease both; }
+.finding-item:nth-child(5) { animation: dd-row-arrive .42s .28s ease both; }
+.finding-item:nth-child(n+6) { animation: dd-row-arrive .42s .32s ease both; }
+.finding-item.selected { box-shadow: inset 3px 0 #3c9475; background: #f0f7f3; }
+.finding-arrow { transition: transform .2s ease, color .2s ease; }
+.finding-item:hover .finding-arrow { transform: translateX(3px); color: #368467; }
+.finding-symbol { transition: transform .2s ease; }
+.finding-item:hover .finding-symbol { transform: scale(1.08); }
+.finding-detail { animation: dd-inspector-arrive .32s cubic-bezier(.2,.72,.2,1) both; }
+.recommendation { position: relative; overflow: hidden; }
+.recommendation::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 34%;
+  pointer-events: none;
+  background: linear-gradient(100deg, transparent, #ffffffa8, transparent);
+  transform: translateX(-130%);
+  animation: dd-recommendation-sweep 7s 1.4s ease-in-out infinite;
+}
+.download-btn, .filter-btn, .detail-path button, .fix-preview-head button {
+  transition: transform .18s ease, border-color .18s ease, color .18s ease, background .18s ease;
+}
+.download-btn:hover, .filter-btn:not(:disabled):hover, .fix-preview-head button:hover { transform: translateY(-1px); }
+.detail-path button:hover { color: #19735e; transform: scale(1.1); }
+
+@media (hover: hover) and (pointer: fine) {
+  .preview-finding { transition: padding .2s ease, background .2s ease; }
+  .preview-finding:hover { padding-left: 7px; background: #edf2ea; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-shell, .app-shell .page-intro, .score-panel, .findings-panel,
+  .score-ring, .score-description, .finding-item, .finding-detail {
+    animation: none !important;
+  }
+  .recommendation::after { animation: none !important; }
+  .editor-panel, .editor-tools button, .analyze-btn, .analyze-btn svg:last-child,
+  .severity-stat, .finding-item, .finding-arrow, .finding-symbol,
+  .download-btn, .filter-btn, .detail-path button, .fix-preview-head button {
+    transition: none !important;
+  }
+}
