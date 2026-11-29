@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { renderSummary } from "../bin/github-summary.mjs";
 test("renders severity counts and neutralizes Markdown", () => {
-  const summary = renderSummary({ reports: [{ file: "manifests/app.yaml", risk_score: 72, findings: [{ severity: "high", rule_id: "PRIVILEGED_CONTAINER", resource: "Deployment/example", path: "spec.template.spec.containers[0]", recommendation: "Set privileged false | [details](https://evil.example)" }] }] });
+  const summary = renderSummary({ reports: [{ file: "manifests/app.yaml", risk_score: 72, findings: [{ severity: "high", rule_id: "PRIVILEGED_CONTAINER", resource: "Deployment/example", path: "spec.template.spec.containers[0]", recommendation: "Set privileged false | [details](https://evil.example) `</summary>`" }] }] });
   assert.match(summary, /Deployment Dash Intelligence/);
   assert.match(summary, /\| 0 \| 1 \| 0 \| 0 \| 0 \|/);
   assert.ok(summary.includes("PRIVILEGED\\_CONTAINER"));
