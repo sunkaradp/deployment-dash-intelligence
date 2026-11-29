@@ -421,6 +421,17 @@ def test_typescript_and_python_engines_match_shared_fixtures():
             )
 
         assert signature(typescript_report) == signature(python_result), fixture.name
+        assert typescript_report["source"] == python_result["source"] == "yaml", fixture.name
+        def metadata_signature(result):
+            return sorted(
+                (
+                    finding.get("resource"),
+                    finding.get("namespace"),
+                    finding.get("container"),
+                )
+                for finding in result["findings"]
+            )
+        assert metadata_signature(typescript_report) == metadata_signature(python_result), fixture.name
         assert typescript_report["risk_score"] == python_result["risk_score"], fixture.name
         assert typescript_report["risk_level"] == python_result["risk_level"], fixture.name
         assert typescript_report["summary"] == python_result["summary"], fixture.name
