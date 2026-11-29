@@ -148,7 +148,10 @@ def test_analyze_endpoint_enforces_utf8_byte_limit():
 def test_analyze_endpoint_returns_bounded_error_for_unsupported_manifest():
     response = client.post(
         "/api/v1/analyze",
-        json={"yaml": "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: settings"},
+        json={"yaml": "apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: settings"},
     )
     assert response.status_code == 422
     assert "No supported workload" in response.json()["detail"]
