@@ -286,8 +286,8 @@ html, body, #root { width: 100%; min-width: 320px; }
 @keyframes dd-orbit-spin { to { transform: rotate(360deg); } }
 @keyframes dd-orbit-spin-reverse { to { transform: rotate(-360deg); } }
 @keyframes dd-preview-float {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-8px); }
+  0%, 100% { translate: 0 0; }
+  50% { translate: 0 -8px; }
 }
 @keyframes dd-preview-enter {
   from { opacity: 0; filter: blur(7px); }
@@ -329,7 +329,7 @@ html, body, #root { width: 100%; min-width: 320px; }
 .visual-orbit.orbit-two { transform-origin: 50% 50%; animation: dd-orbit-spin-reverse 64s linear infinite; }
 .preview-window {
   animation: dd-preview-enter .9s ease-out both, dd-preview-float 8s ease-in-out 1s infinite;
-  will-change: transform;
+  will-change: translate;
 }
 .preview-live b { animation: dd-live-pulse 2.4s ease-in-out infinite; }
 .preview-meter i { animation: dd-meter-draw 1.35s cubic-bezier(.2,.75,.25,1) .35s both; }
