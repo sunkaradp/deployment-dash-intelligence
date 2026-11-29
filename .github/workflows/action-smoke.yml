@@ -33,3 +33,10 @@ jobs:
           path: tests/fixtures/action-risky.yaml
           fail-on-findings: "false"
           output: json
+
+      - name: Verify GitHub Actions job summary
+        shell: bash
+        run: |
+          grep -F "Deployment Dash Intelligence" "$GITHUB_STEP_SUMMARY"
+          grep -F "Files scanned:" "$GITHUB_STEP_SUMMARY"
+          grep -F "| Critical | High | Medium | Low | Errors |" "$GITHUB_STEP_SUMMARY"
