@@ -162,3 +162,36 @@ test("shared cross-engine fixture preserves core rule identifiers", async () => 
     assert.ok(ids.has(id), `shared fixture expected rule ${id}`);
   }
 });
+
+test("init containers receive the same security and image checks", () => {
+  const source = `apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: init-risk
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: init-risk
+  template:
+    metadata:
+      labels:
+        app: init-risk
+    spec:
+      containers:
+        - name: app
+          image: example/app:1.0.0
+      initContainers:
+        - name: setup
+          image: example/setup:latest
+          securityContext:
+            privileged: true
+`;
+  const result = analyzeYaml(source);
+  const privileged = result.findings.find((finding) => finding.rule_id === "PRIVILEGED_CONTAINER");
+  const mutable = result.findings.find((finding) => finding.rule_id === "MUTABLE_IMAGE_TAG" && finding.path.includes("initContainers"));
+  assert.ok(privileged);
+  assert.match(privileged.path, /initContainers\\[0\\]\\.securityContext\\.privileged$/);
+  assert.ok(mutable);
+  assert.equal(privileged.container, "setup");
+});
