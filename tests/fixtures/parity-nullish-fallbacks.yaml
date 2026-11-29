@@ -1,0 +1,26 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: fallback-semantics
+spec:
+  replicas: null
+  selector:
+    matchLabels:
+      app: fallback-semantics
+  template:
+    metadata:
+      labels:
+        app: fallback-semantics
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 0
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: app
+          image: example/app:1.0.0
+          securityContext:
+            runAsNonRoot: null
+            runAsUser: null
+            seccompProfile: {}
