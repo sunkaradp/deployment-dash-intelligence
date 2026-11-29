@@ -453,3 +453,39 @@ spec:
         if item["rule_id"] in {"MISSING_READINESSPROBE", "MISSING_LIVENESSPROBE"}
     }
     assert probe_findings == {"MISSING_READINESSPROBE", "MISSING_LIVENESSPROBE"}
+
+
+def test_nullish_and_empty_object_fallbacks_match_typescript():
+    result = analyze_documents("""
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: fallback-semantics
+spec:
+  replicas: null
+  selector:
+    matchLabels:
+      app: fallback-semantics
+  template:
+    metadata:
+      labels:
+        app: fallback-semantics
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 0
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: app
+          image: example/app:1.0.0
+          securityContext:
+            runAsNonRoot: null
+            runAsUser: null
+            seccompProfile: {}
+""")
+    signatures = {(item["rule_id"], item["path"]) for item in result["findings"]}
+    assert ("SINGLE_REPLICA", "documents[0].spec.replicas") in signatures
+    assert ("RUN_AS_NON_ROOT_NOT_SET", "documents[0].spec.template.spec.containers[0].securityContext.runAsNonRoot") not in signatures
+    assert ("RUN_AS_ROOT", "documents[0].spec.template.spec.containers[0].securityContext.runAsUser") in signatures
+    assert ("SECCOMP_PROFILE_NOT_SET", "documents[0].spec.template.spec.containers[0].securityContext.seccompProfile") in signatures
