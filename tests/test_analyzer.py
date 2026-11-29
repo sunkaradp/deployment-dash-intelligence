@@ -453,3 +453,58 @@ spec:
         if item["rule_id"] in {"MISSING_READINESSPROBE", "MISSING_LIVENESSPROBE"}
     }
     assert probe_findings == {"MISSING_READINESSPROBE", "MISSING_LIVENESSPROBE"}
+
+
+def test_numeric_scalar_types_match_typescript_semantics():
+    result = analyze_documents("""
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: scalar-types
+spec:
+  replicas: true
+  selector:
+    matchLabels:
+      app: scalar-types
+  template:
+    metadata:
+      labels:
+        app: scalar-types
+    spec:
+      containers:
+        - name: app
+          image: example/app:1.0.0
+          ports:
+            - containerPort: 8080
+              hostPort: true
+            - containerPort: 8081
+              hostPort: 8081.5
+          securityContext:
+            runAsUser: false
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: fractional-replicas
+spec:
+  replicas: 1.5
+  serviceName: fractional-replicas
+  selector:
+    matchLabels:
+      app: fractional-replicas
+  template:
+    metadata:
+      labels:
+        app: fractional-replicas
+    spec:
+      containers:
+        - name: app
+          image: example/app:1.0.0
+""")
+    signatures = {(item["rule_id"], item["path"]) for item in result["findings"]}
+    assert ("SINGLE_REPLICA", "documents[0].spec.replicas") not in signatures
+    assert ("SINGLE_REPLICA", "documents[1].spec.replicas") in signatures
+    assert ("HOST_PORT_EXPOSED", "documents[0].spec.template.spec.containers[0].ports[0].hostPort") not in signatures
+    assert ("HOST_PORT_EXPOSED", "documents[0].spec.template.spec.containers[0].ports[1].hostPort") in signatures
+    assert not any(rule_id == "RUN_AS_ROOT" for rule_id, _ in signatures)
+
