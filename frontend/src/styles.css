@@ -189,14 +189,13 @@ body { background: #f3f6f6; color: var(--ink); }
 
 /* Mobile experience hardening: avoid clipping and preserve usable controls. */
 html, body, #root { width: 100%; min-width: 320px; }
-body { overflow-x: hidden; }
 .marketing-shell, .app-shell, .main-area, .workspace-grid,
 .editor-panel, .results-column { min-width: 0; max-width: 100%; }
 .marketing-shell { width: 100%; }
 .marketing-nav { min-width: 0; gap: 12px; }
 .marketing-brand { min-width: 0; flex: 0 1 auto; }
 .marketing-nav-actions { min-width: 0; flex: 0 0 auto; }
-.preview-window { max-width: 100%; transform: none; }
+.preview-window { max-width: 100%; }
 .preview-body, .preview-heading, .preview-finding { min-width: 0; }
 .preview-section-label { gap: 8px; flex-wrap: wrap; line-height: 1.5; }
 .feature-card, .feature-art, .workflow-steps, .workflow-step { min-width: 0; }
@@ -204,7 +203,7 @@ body { overflow-x: hidden; }
 @media (max-width: 950px) {
   .marketing-hero { grid-template-columns: minmax(0, 1fr); }
   .hero-visual { width: 100%; min-width: 0; }
-  .preview-window { width: 100%; }
+  .preview-window { width: 100%; transform: none; }
   .manifest-section { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 }
 
