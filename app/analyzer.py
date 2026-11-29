@@ -2,7 +2,7 @@
 """Deterministic, read-only checks for Kubernetes workload manifests."""
 from dataclasses import asdict, dataclass
 import re
-from typing import Any
+from typing import Any, ClassVar
 
 import yaml
 from yaml.constructor import ConstructorError
@@ -42,7 +42,7 @@ class BoundedSafeLoader(yaml.SafeLoader):
 
     # PyYAML defaults to YAML 1.1, where yes/no/on/off are booleans.
     # js-yaml's default schema follows YAML 1.2 and recognizes only true/false.
-    yaml_implicit_resolvers = {
+    yaml_implicit_resolvers: ClassVar[dict[str | None, list[tuple[str, re.Pattern[str]]]]] = {
         first: [
             (tag, regexp)
             for tag, regexp in resolvers
