@@ -22,25 +22,33 @@ runs:
         node-version: "22"
     - name: Install Deploy Dash runtime from committed lockfile
       shell: bash
-      working-directory: ${{ github.action_path }}/../../../frontend
+      working-directory: \${{ github.action_path }}/../../../frontend
       run: npm ci --ignore-scripts --no-audit --no-fund
     - name: Build shared rules engine
       shell: bash
-      working-directory: ${{ github.action_path }}/../../../frontend
+      working-directory: \${{ github.action_path }}/../../../frontend
       run: npm run build:cli
     - name: Scan Kubernetes manifests
       shell: bash
-      working-directory: ${{ github.action_path }}/../../../frontend
+      working-directory: \${{ github.action_path }}/../../../frontend
       env:
-        DEPLOYDASH_PATH: ${{ inputs.path }}
-        DEPLOYDASH_WORKSPACE: ${{ github.workspace }}
-        DEPLOYDASH_OUTPUT: ${{ inputs.output }}
-        DEPLOYDASH_FAIL_ON_FINDINGS: ${{ inputs.fail-on-findings }}
+        DEPLOYDASH_PATH: \${{ inputs.path }}
+        DEPLOYDASH_WORKSPACE: \${{ github.workspace }}
+        DEPLOYDASH_OUTPUT: \${{ inputs.output }}
+        DEPLOYDASH_FAIL_ON_FINDINGS: \${{ inputs.fail-on-findings }}
       run: |
+        set +e
         scan_path="$DEPLOYDASH_PATH"
         if [[ "$scan_path" != /* ]]; then scan_path="$DEPLOYDASH_WORKSPACE/$scan_path"; fi
-        args=("$scan_path")
-        if [ "$DEPLOYDASH_OUTPUT" = "json" ]; then args+=("--json"); fi
-        node bin/deploydash.mjs "${args[@]}" || status=$?
-        if [ "${status:-0}" -eq 1 ] && [ "$DEPLOYDASH_FAIL_ON_FINDINGS" != "true" ]; then exit 0; fi
-        exit "${status:-0}"
+        report_file="$(mktemp)"
+        trap 'rm -f "$report_file"' EXIT
+        node bin/deploydash.mjs "$scan_path" --json > "$report_file"
+        status=$?
+        if [ "$status" -eq 0 ] || [ "$status" -eq 1 ]; then
+          node bin/github-summary.mjs "$report_file"
+          summary_status=$?
+          if [ "$summary_status" -ne 0 ]; then exit "$summary_status"; fi
+          if [ "$DEPLOYDASH_OUTPUT" = "json" ]; then cat "$report_file"; else node bin/deploydash.mjs "$scan_path"; status=$?; fi
+        fi
+        if [ "$status" -eq 1 ] && [ "$DEPLOYDASH_FAIL_ON_FINDINGS" != "true" ]; then exit 0; fi
+        exit "$status"
