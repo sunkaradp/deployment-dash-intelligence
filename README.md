@@ -10,7 +10,7 @@ Deployment Dash Intelligence reviews Kubernetes YAML and JSON manifests, explain
 
 The long-term direction is a modular DevSecOps risk platform covering application, dependency, container, infrastructure-as-code, Kubernetes, CI/CD, cloud and runtime signals. This repository currently provides the Kubernetes manifest-analysis foundation and selected SARIF/GitHub Actions workflows; the wider modules are planned, not implemented product capabilities.
 
-See the [Product Requirements](docs/PRODUCT-REQUIREMENTS.md), [Platform Architecture](docs/PLATFORM-ARCHITECTURE.md), and [Delivery Roadmap](docs/DELIVERY-ROADMAP.md) for the intended scope, architecture boundaries, and staged acceptance criteria.
+See the [Product Requirements](docs/PRODUCT-REQUIREMENTS.md), [Platform Architecture](docs/PLATFORM-ARCHITECTURE.md), [Delivery Roadmap](docs/DELIVERY-ROADMAP.md), and [Scanner Integration Guide](docs/SCANNER-INTEGRATIONS.md) for the intended scope, architecture boundaries, scanner handoff and staged acceptance criteria.
 
 ## What it does
 
