@@ -1,10 +1,11 @@
 # Product Limitations
 
-Deployment Dash Intelligence is an early-stage, manifest-focused advisory tool.
+Deployment Dash Intelligence is an early-stage Kubernetes manifest and scanner-report review tool. It is not a full DevSecOps platform yet.
 
 ## What it does
 
-- Performs deterministic checks against supported Kubernetes workload manifests.\n- Rejects duplicate YAML mapping keys and bounds input size, document count, alias count, nesting depth, and finding count.
+- Performs deterministic checks against supported Kubernetes workload manifests.
+- Rejects duplicate YAML mapping keys and bounds input size, document count, alias count, nesting depth, and finding count.
 - Reviews selected configuration and container security-context settings.
 - Imports compatible SARIF 2.1.0 reports for display; scanner-specific metadata is normalized on a best-effort basis.
 - Produces explainable findings with evidence paths and recommendations.
