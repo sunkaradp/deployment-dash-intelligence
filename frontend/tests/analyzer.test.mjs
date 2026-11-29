@@ -162,3 +162,31 @@ test("shared cross-engine fixture preserves core rule identifiers", async () => 
     assert.ok(ids.has(id), `shared fixture expected rule ${id}`);
   }
 });
+
+
+test("empty probe objects are reported as missing", () => {
+  const source = `apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: empty-probes
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: empty-probes
+  template:
+    metadata:
+      labels:
+        app: empty-probes
+    spec:
+      containers:
+        - name: app
+          image: example/app:1.0.0
+          readinessProbe: {}
+          livenessProbe: {}
+`;
+  const result = analyzeYaml(source);
+  const probeIds = new Set(result.findings.map((finding) => finding.rule_id));
+  assert.ok(probeIds.has("MISSING_READINESSPROBE"));
+  assert.ok(probeIds.has("MISSING_LIVENESSPROBE"));
+});
