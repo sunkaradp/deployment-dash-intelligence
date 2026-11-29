@@ -1,0 +1,30 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: malformed-truthy-values
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: malformed-truthy-values
+  template:
+    metadata:
+      labels:
+        app: malformed-truthy-values
+    spec:
+      volumes:
+        - name: unusual-host-path
+          hostPath:
+            path: {}
+      containers:
+        - name: app
+          image: example/app:1.0.0
+          resources:
+            requests:
+              cpu: []
+              memory: {}
+            limits:
+              memory: []
+          securityContext:
+            seccompProfile:
+              type: []
