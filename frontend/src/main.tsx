@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { analyzeYaml, proposedFix, type Analysis, type Finding, type Severity } from "./analyzer";
 import { analysisFromSarif } from "./sarif";
 import { createRoot } from "react-dom/client";
@@ -78,6 +78,27 @@ spec:
 `;
 function findingKey(item: Finding) { return [item.scanner_name || "", item.rule_id, item.path, item.message].join("::"); }
 function App() {
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || !("IntersectionObserver" in window)) return;
+    const targets = Array.from(document.querySelectorAll<HTMLElement>(
+      ".platform-section > .section-intro, .feature-card, .manifest-copy, .workflow-step, .trust-top, .trust-grid > div, .closing-section > *"
+    ));
+    targets.forEach((element, index) => {
+      element.classList.add("motion-reveal");
+      element.style.setProperty("--motion-delay", `${(index % 4) * 85}ms`);
+    });
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add("is-visible");
+          observer.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.12, rootMargin: "0px 0px -36px 0px" });
+    targets.forEach((element) => observer.observe(element));
+    return () => observer.disconnect();
+  }, []);
+
   const [view, setView] = useState<"home" | "workspace">("home");
   const [yaml, setYaml] = useState(SAMPLE);
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
