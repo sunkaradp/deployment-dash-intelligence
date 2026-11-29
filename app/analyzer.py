@@ -87,6 +87,17 @@ def _mapping(value: Any) -> dict[str, Any]:
     return value if isinstance(value, dict) else {}
 
 
+def _js_truthy(value: Any) -> bool:
+    """Return JavaScript truthiness for YAML scalar and collection values."""
+    if value is None or value is False:
+        return False
+    if isinstance(value, (int, float)) and not isinstance(value, bool) and value == 0:
+        return False
+    if isinstance(value, str) and value == "":
+        return False
+    return True
+
+
 def _container_path(kind: str) -> str:
     return "spec.jobTemplate.spec.template.spec" if kind == "CronJob" else "spec.template.spec"
 
@@ -155,7 +166,9 @@ def analyze_documents(yaml_text: str) -> dict[str, Any]:
             continue
 
         if kind in {"Deployment", "StatefulSet"}:
-            replicas = _mapping(raw.get("spec")).get("replicas", 1)
+            replicas = _mapping(raw.get("spec")).get("replicas")
+            if replicas is None:
+                replicas = 1
             if isinstance(replicas, int) and replicas < 2:
                 findings.append(Finding(
                     "SINGLE_REPLICA", "medium", "Single replica configured",
@@ -238,7 +251,9 @@ def analyze_documents(yaml_text: str) -> dict[str, Any]:
                     f"{path}.securityContext.allowPrivilegeEscalation",
                     "Set allowPrivilegeEscalation to false where compatible.", 15,
                 ))
-            effective_run_as_non_root = security.get("runAsNonRoot", pod_security.get("runAsNonRoot"))
+            effective_run_as_non_root = security.get("runAsNonRoot")
+            if effective_run_as_non_root is None:
+                effective_run_as_non_root = pod_security.get("runAsNonRoot")
             if effective_run_as_non_root is not True:
                 security_path = (
                     f"{path}.securityContext.runAsNonRoot"
@@ -252,7 +267,9 @@ def analyze_documents(yaml_text: str) -> dict[str, Any]:
                     "Set runAsNonRoot to true at pod or container level and configure a non-zero runAsUser if needed.", 8,
                 ))
 
-            effective_run_as_user = security.get("runAsUser", pod_security.get("runAsUser"))
+            effective_run_as_user = security.get("runAsUser")
+            if effective_run_as_user is None:
+                effective_run_as_user = pod_security.get("runAsUser")
             if effective_run_as_user == 0:
                 run_as_user_path = (
                     f"{path}.securityContext.runAsUser"
@@ -274,7 +291,10 @@ def analyze_documents(yaml_text: str) -> dict[str, Any]:
                     "Set readOnlyRootFilesystem to true where the application can write to mounted volumes or temporary storage instead.", 4,
                 ))
 
-            effective_seccomp = _mapping(security.get("seccompProfile") or pod_security.get("seccompProfile"))
+            container_seccomp = security.get("seccompProfile")
+            if not _js_truthy(container_seccomp):
+                container_seccomp = pod_security.get("seccompProfile")
+            effective_seccomp = _mapping(container_seccomp)
             if effective_seccomp.get("type") not in {"RuntimeDefault", "Localhost"}:
                 seccomp_path = (
                     f"{path}.securityContext.seccompProfile"
