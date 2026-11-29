@@ -33,3 +33,4 @@ jobs:
           path: tests/fixtures/action-risky.yaml
           fail-on-findings: "false"
           output: json
+

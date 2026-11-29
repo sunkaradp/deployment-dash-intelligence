@@ -98,6 +98,7 @@ Add the composite action to a workflow after checking out your repository:
 - Set `fail-on-findings: "true"` to fail the step when findings are detected.
 - Set `fail-on-findings: "false"` to report findings without failing the step.
 - Set `output: "json"` for machine-readable output.
+- Every successful scan also writes a concise findings table to the GitHub Actions job summary; the summary is capped and Markdown-escaped.
 
 The action currently runs the read-only scan. It does not post inline pull-request comments or publish its own SARIF report. Pin the action to a reviewed commit SHA in production workflows and review updates before changing the pin.
 
