@@ -30,7 +30,7 @@ jobs:
         id: scan
         uses: ./.github/actions/deploydash
         with:
-          path: tests/fixtures/action-risky.yaml
+          path: tests/fixtures
           fail-on-findings: "false"
           output: json
 
