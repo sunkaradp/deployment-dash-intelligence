@@ -6,6 +6,12 @@ A read-only Kubernetes manifest analyzer for catching configuration and security
 
 Deployment Dash Intelligence reviews Kubernetes YAML and JSON manifests, explains findings, and suggests what to look at next. It is an early-stage open-source project; findings are advisory and are not a substitute for a full policy engine, admission controls, or runtime security.
 
+## Product direction
+
+The long-term direction is a modular DevSecOps risk platform covering application, dependency, container, infrastructure-as-code, Kubernetes, CI/CD, cloud and runtime signals. This repository currently provides the Kubernetes manifest-analysis foundation and selected SARIF/GitHub Actions workflows; the wider modules are planned, not implemented product capabilities.
+
+See the [Product Requirements](docs/PRODUCT-REQUIREMENTS.md), [Platform Architecture](docs/PLATFORM-ARCHITECTURE.md), and [Delivery Roadmap](docs/DELIVERY-ROADMAP.md) for the intended scope, architecture boundaries, and staged acceptance criteria.
+
 ## What it does
 
 - Analyzes Kubernetes YAML and JSON manifests in the browser.
