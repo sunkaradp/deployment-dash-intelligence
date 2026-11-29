@@ -12,7 +12,7 @@ test("renders severity counts and neutralizes Markdown", () => {
 test("reports parse errors and caps findings", () => {
   const findings = Array.from({ length: 55 }, (_, index) => ({ severity: "low", rule_id: "RULE_" + index, path: "path", recommendation: "review" }));
   const summary = renderSummary({ reports: [{ file: "bad.yaml", error: "parse failed" }, { file: "many.yaml", risk_score: 5, findings }] });
-  assert.match(summary, /bad\.yaml/);
+  assert.ok(summary.includes("bad\\.yaml"));
   assert.match(summary, /Showing first 50 of 55 findings/);
   assert.doesNotMatch(summary, /RULE_54/);
 });
