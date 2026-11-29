@@ -425,9 +425,9 @@ def test_typescript_and_python_engines_match_shared_fixtures():
         def metadata_signature(result):
             return sorted(
                 (
-                    finding.get("resource"),
-                    finding.get("namespace"),
-                    finding.get("container"),
+                    finding.get("resource") or "",
+                    finding.get("namespace") or "",
+                    finding.get("container") or "",
                 )
                 for finding in result["findings"]
             )
