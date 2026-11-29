@@ -49,7 +49,7 @@ runs:
           summary_status=$?
           if [ "$summary_status" -ne 0 ]; then exit "$summary_status"; fi
           grep -F "Deployment Dash Intelligence" "$GITHUB_STEP_SUMMARY" >/dev/null
-          grep -F "Files scanned:" "$GITHUB_STEP_SUMMARY" >/dev/null
+          grep -F "Inputs reviewed:" "$GITHUB_STEP_SUMMARY" >/dev/null
           grep -F "| Critical | High | Medium | Low | Errors |" "$GITHUB_STEP_SUMMARY" >/dev/null
           if [ "$DEPLOYDASH_OUTPUT" = "json" ]; then cat "$report_file"; else node bin/deploydash.mjs "$scan_path"; status=$?; fi
         fi

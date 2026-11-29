@@ -7,7 +7,7 @@ test("renders severity counts and neutralizes Markdown", () => {
   assert.match(summary, /\| 0 \| 1 \| 0 \| 0 \| 0 \|/);
   assert.ok(summary.includes("PRIVILEGED\\_CONTAINER"));
   assert.doesNotMatch(summary, /\[details\]\(https:\/\/evil\.example\)/);
-  assert.match(summary, /Advisory manifest analysis only/);
+  assert.match(summary, /does not assess runtime state/);
 });
 test("reports parse errors and caps findings", () => {
   const findings = Array.from({ length: 55 }, (_, index) => ({ severity: "low", rule_id: "RULE_" + index, path: "path", recommendation: "review" }));
