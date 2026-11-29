@@ -1,0 +1,23 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: init-container-parity
+  namespace: test
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: init-container-parity
+  template:
+    metadata:
+      labels:
+        app: init-container-parity
+    spec:
+      containers:
+        - name: app
+          image: ghcr.io/example/app:1.0.0
+      initContainers:
+        - name: setup
+          image: ghcr.io/example/setup:latest
+          securityContext:
+            privileged: true
