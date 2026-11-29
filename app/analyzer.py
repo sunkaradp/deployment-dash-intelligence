@@ -1,6 +1,6 @@
 # ruff: noqa: I001
 """Deterministic, read-only checks for Kubernetes workload manifests."""
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 import re
 from typing import Any
 
@@ -116,16 +116,22 @@ def _annotate_findings(
     namespace: str,
     containers: list[dict[str, Any]],
 ) -> None:
-    for finding in findings[start:]:
-        finding.resource = resource
-        finding.namespace = namespace or None
+    for index in range(start, len(findings)):
+        finding = findings[index]
+        container_name = None
         match = re.search(r"containers\[(\d+)\]", finding.path)
         if match:
             container_index = int(match.group(1))
             if container_index < len(containers):
                 name = containers[container_index].get("name")
                 if isinstance(name, str):
-                    finding.container = name
+                    container_name = name
+        findings[index] = replace(
+            finding,
+            resource=resource,
+            namespace=namespace or None,
+            container=container_name,
+        )
 
 
 def analyze_documents(yaml_text: str) -> dict[str, Any]:
