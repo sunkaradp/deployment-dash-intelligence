@@ -453,3 +453,59 @@ spec:
         if item["rule_id"] in {"MISSING_READINESSPROBE", "MISSING_LIVENESSPROBE"}
     }
     assert probe_findings == {"MISSING_READINESSPROBE", "MISSING_LIVENESSPROBE"}
+
+
+def test_python_finding_metadata_matches_typescript_shape():
+    result = analyze_documents("""
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: metadata-check
+  namespace: staging
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: metadata-check
+  template:
+    metadata:
+      labels:
+        app: metadata-check
+    spec:
+      containers:
+        - name: api
+          image: example/api:latest
+""")
+    assert result["source"] == "yaml"
+    replica = next(item for item in result["findings"] if item["rule_id"] == "SINGLE_REPLICA")
+    assert replica["resource"] == "Deployment/metadata-check"
+    assert replica["namespace"] == "staging"
+    assert "container" not in replica
+    image = next(item for item in result["findings"] if item["rule_id"] == "MUTABLE_IMAGE_TAG")
+    assert image["resource"] == "Deployment/metadata-check"
+    assert image["namespace"] == "staging"
+    assert image["container"] == "api"
+
+
+def test_no_container_finding_includes_workload_metadata():
+    result = analyze_documents("""
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: empty-template
+  namespace: production
+spec:
+  selector:
+    matchLabels:
+      app: empty-template
+  template:
+    metadata:
+      labels:
+        app: empty-template
+    spec: {}
+""")
+    finding = result["findings"][0]
+    assert finding["rule_id"] == "WORKLOAD_NO_CONTAINERS"
+    assert finding["resource"] == "Deployment/empty-template"
+    assert finding["namespace"] == "production"
+    assert "container" not in finding
