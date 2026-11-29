@@ -1,4 +1,5 @@
 import { appendFile, readFile } from "node:fs/promises";
+import { pathToFileURL } from "node:url";
 const MAX_FINDINGS = 50;
 function safe(value) {
   return String(value ?? "—").replace(/[\r\n\t]+/g, " ").replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, "").replace(/\|/g, "\\|").replace(/([*_{}\[\]()#+.!<>])/g, "\\$1").slice(0, 240);
@@ -21,7 +22,7 @@ export function renderSummary(report) {
   lines.push("", "> Advisory manifest analysis only. Review recommendations before applying changes; this is not a runtime or compliance assessment.", "");
   return lines.join("\n");
 }
-if (process.argv[1] && import.meta.url === new URL("file://" + process.argv[1]).href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const reportPath = process.argv[2], summaryPath = process.env.GITHUB_STEP_SUMMARY;
   if (!reportPath || !summaryPath) { process.stderr.write("Usage: node github-summary.mjs <report.json> (GITHUB_STEP_SUMMARY required)\n"); process.exit(2); }
   try { await appendFile(summaryPath, renderSummary(JSON.parse(await readFile(reportPath, "utf8"))), "utf8"); }
