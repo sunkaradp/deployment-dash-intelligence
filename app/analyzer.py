@@ -214,7 +214,7 @@ def analyze_documents(yaml_text: str) -> dict[str, Any]:
                 ))
 
             for probe_name in ("readinessProbe", "livenessProbe"):
-                if not isinstance(container.get(probe_name), dict):
+                if not isinstance(container.get(probe_name), dict) or not container.get(probe_name):
                     findings.append(Finding(
                         f"MISSING_{probe_name.upper()}", "low", f"{probe_name} missing",
                         f"No {probe_name} is configured for this container.",
