@@ -1,0 +1,43 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: boolean-replicas
+spec:
+  replicas: true
+  selector:
+    matchLabels:
+      app: boolean-replicas
+  template:
+    metadata:
+      labels:
+        app: boolean-replicas
+    spec:
+      containers:
+        - name: app
+          image: example/app:1.0.0
+          ports:
+            - containerPort: 8080
+              hostPort: true
+            - containerPort: 8081
+              hostPort: 8081.5
+          securityContext:
+            runAsUser: false
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: fractional-replicas
+spec:
+  replicas: 1.5
+  serviceName: fractional-replicas
+  selector:
+    matchLabels:
+      app: fractional-replicas
+  template:
+    metadata:
+      labels:
+        app: fractional-replicas
+    spec:
+      containers:
+        - name: app
+          image: example/app:1.0.0
