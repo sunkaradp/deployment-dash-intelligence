@@ -114,7 +114,7 @@ npm ci
 npm run deploydash -- ../reports/sarif --json
 ~~~
 
-The CLI returns:
+The CLI limits a scan to 200 input files, 1 MB per file and 20 MB total input. The CLI returns:
 - 0 when no findings were reported.
 - 1 when findings were detected.
 - 2 for input or analysis errors.
