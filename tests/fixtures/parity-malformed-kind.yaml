@@ -1,0 +1,28 @@
+apiVersion: v1
+kind: []
+metadata:
+  name: malformed-list-kind
+---
+apiVersion: v1
+kind:
+  unexpected: value
+metadata:
+  name: malformed-mapping-kind
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: valid-workload
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: valid-workload
+  template:
+    metadata:
+      labels:
+        app: valid-workload
+    spec:
+      containers:
+        - name: app
+          image: example/app:1.0.0
