@@ -48,6 +48,9 @@ runs:
           node bin/write-github-summary.mjs "$report_file" "$GITHUB_STEP_SUMMARY"
           summary_status=$?
           if [ "$summary_status" -ne 0 ]; then exit "$summary_status"; fi
+          grep -F "Deployment Dash Intelligence" "$GITHUB_STEP_SUMMARY" >/dev/null
+          grep -F "Files scanned:" "$GITHUB_STEP_SUMMARY" >/dev/null
+          grep -F "| Critical | High | Medium | Low | Errors |" "$GITHUB_STEP_SUMMARY" >/dev/null
           if [ "$DEPLOYDASH_OUTPUT" = "json" ]; then cat "$report_file"; else node bin/deploydash.mjs "$scan_path"; status=$?; fi
         fi
         if [ "$status" -eq 1 ] && [ "$DEPLOYDASH_FAIL_ON_FINDINGS" != "true" ]; then exit 0; fi
