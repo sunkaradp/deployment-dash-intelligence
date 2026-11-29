@@ -124,6 +124,37 @@ def test_analyze_endpoint_returns_422_for_invalid_yaml():
     assert response.status_code == 422
 
 
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {},
+        {"yaml": None},
+        {"yaml": 123},
+        {"yaml": ""},
+    ],
+)
+def test_analyze_endpoint_rejects_missing_or_invalid_yaml_field(payload):
+    response = client.post("/api/v1/analyze", json=payload)
+    assert response.status_code == 422
+    assert "detail" in response.json()
+
+
+def test_analyze_endpoint_enforces_utf8_byte_limit():
+    response = client.post("/api/v1/analyze", json={"yaml": "😀" * 300_000})
+    assert response.status_code == 422
+    assert "byte limit" in response.json()["detail"]
+
+
+def test_analyze_endpoint_returns_bounded_error_for_unsupported_manifest():
+    response = client.post(
+        "/api/v1/analyze",
+        json={"yaml": "apiVersion: v1\\nkind: ConfigMap\\nmetadata:\\n  name: settings"},
+    )
+    assert response.status_code == 422
+    assert "No supported workload" in response.json()["detail"]
+    assert "Traceback" not in response.text
+
+
 def test_pod_level_run_as_non_root_satisfies_container_check():
     result = analyze_documents("""
 apiVersion: apps/v1
