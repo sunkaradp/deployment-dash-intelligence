@@ -152,7 +152,7 @@ def analyze_documents(yaml_text: str) -> dict[str, Any]:
             for index, container in enumerate(_containers({"containers": pod_spec.get("initContainers", [])}))
         ]
 
-        if not containers:
+        if not container_entries:
             findings.append(Finding(
                 "WORKLOAD_NO_CONTAINERS", "high", "No containers defined",
                 "The workload pod template has no valid containers.", base,
