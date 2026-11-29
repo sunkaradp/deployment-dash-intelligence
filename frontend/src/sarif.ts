@@ -2,11 +2,13 @@ import type { Analysis, Finding, Severity } from "./analyzer.js";
 const MAX_FINDINGS = 5_000;
 function obj(value: unknown): Record<string, any> { return value !== null && typeof value === "object" && !Array.isArray(value) ? value as Record<string, any> : {}; }
 function boundedText(value: unknown, field: string, maxLength: number): string { if (value == null) return ""; if (typeof value !== "string") throw new Error("SARIF " + field + " must be a string."); if (value.length > maxLength) throw new Error("SARIF " + field + " exceeds the " + maxLength + " character safety limit."); return value; }
+function record(value: unknown, field: string): Record<string, any> { if (value === null || typeof value !== "object" || Array.isArray(value)) throw new Error("SARIF " + field + " must be an object."); return value as Record<string, any>; }
 function safeHelpUri(value: unknown): string | undefined { if (typeof value !== "string" || value.length > 2_048) return undefined; try { const parsed = new URL(value); return parsed.protocol === "https:" ? parsed.href : undefined; } catch { return undefined; } }
 export function analysisFromSarif(raw: unknown): Analysis {
-  const report = obj(raw);
-  const runs = Array.isArray(report.runs) ? report.runs : [];
-  if (!runs.length) throw new Error("This file does not contain a SARIF runs array.");
+  const report = record(raw, "report");
+  if (report.version !== "2.1.0") throw new Error("Only SARIF version 2.1.0 is supported.");
+  if (!Array.isArray(report.runs) || report.runs.length === 0) throw new Error("This file does not contain a SARIF runs array.");
+  const runs = report.runs;
   if (runs.length > 50) throw new Error("SARIF report exceeds the 50-run safety limit.");
 
   const findings: Finding[] = [];
@@ -15,26 +17,33 @@ export function analysisFromSarif(raw: unknown): Analysis {
 
   let importedResultCount = 0;
   let importedRuleCount = 0;
+  let primaryScannerName = "External scanner";
+  let primaryScannerSet = false;
   for (const runValue of runs) {
-    const run = obj(runValue);
-    const driver = obj(obj(run.tool).driver);
-    const rules = Array.isArray(driver.rules) ? driver.rules.map(obj) : [];
+    const run = record(runValue, "run " + (findings.length + 1));
+    const tool = record(run.tool, "tool");
+    const driver = record(tool.driver, "driver");
+    const runScannerName = boundedText(driver.name || "External scanner", "tool name", 256) || "External scanner";
+    if (!primaryScannerSet) { primaryScannerName = runScannerName; primaryScannerSet = true; }
+    if (driver.rules != null && !Array.isArray(driver.rules)) throw new Error("SARIF rules must be an array.");
+    const rules = (driver.rules || []).map((rule: unknown, index: number) => record(rule, "rule " + (index + 1)));
     const rulesById = new Map<string, Record<string, any>>();
     for (const rule of rules) { if (typeof rule.id === "string" && !rulesById.has(rule.id)) rulesById.set(rule.id, rule); }
     importedRuleCount += rules.length;
     if (importedRuleCount > 10_000) throw new Error("SARIF report exceeds the 10,000-rule safety limit.");
-    const results = Array.isArray(run.results) ? run.results : [];
+    if (run.results != null && !Array.isArray(run.results)) throw new Error("SARIF results must be an array.");
+    const results = run.results || [];
     if (results.length > MAX_FINDINGS - importedResultCount) throw new Error("SARIF report exceeds the 5,000-result safety limit.");
 
     for (const item of results) {
       importedResultCount += 1;
       if (importedResultCount > MAX_FINDINGS) throw new Error("SARIF report exceeds the 5,000-result safety limit.");
-      const result = obj(item);
-      const ruleId = boundedText(result.ruleId, "rule ID", 256) || "KUBESCAPE_FINDING";
+      const result = record(item, "result " + importedResultCount);
+      const ruleId = boundedText(result.ruleId, "rule ID", 256) || "EXTERNAL_SCANNER_FINDING";
       const ruleIndex = Number.isInteger(result.ruleIndex) ? Number(result.ruleIndex) : -1;
       const descriptor = rulesById.get(ruleId) || (ruleIndex >= 0 && ruleIndex < rules.length ? rules[ruleIndex] : undefined) || {};
-      const resultProperties = obj(result.properties);
-      const ruleProperties = obj(descriptor.properties);
+      const resultProperties = result.properties == null ? {} : record(result.properties, "result properties");
+      const ruleProperties = descriptor.properties == null ? {} : record(descriptor.properties, "rule properties");
       const level = String(result.level || obj(descriptor.defaultConfiguration).level || "warning").toLowerCase();
       const severityText = String(
         resultProperties.severity || resultProperties.controlSeverity ||
@@ -63,19 +72,21 @@ export function analysisFromSarif(raw: unknown): Analysis {
       seen.add(key);
       manifestsWithFindings.add(uri);
 
-      const affectedText = message + "\n" + String(resultProperties.affectedResources || resultProperties.affectedFields || "");
+      const affectedResources = boundedText(resultProperties.affectedResources, "affected resources", 4_096);
+      const affectedFields = boundedText(resultProperties.affectedFields, "affected fields", 4_096);
+      const affectedText = message + "\n" + (affectedResources || affectedFields);
       const containerMatch = affectedText.match(/\(([^()]+)\)/);
       const container = containerMatch?.[1];
-      const resourceFromProps = String(resultProperties.resourceName || resultProperties.resource || resultProperties.workload || "");
+      const resourceFromProps = boundedText(resultProperties.resourceName || resultProperties.resource || resultProperties.workload, "resource name", 2_048);
       const resource = resourceFromProps || (container ? "Container: " + container : "Workload not specified");
-      const namespace = String(resultProperties.namespace || "");
+      const namespace = boundedText(resultProperties.namespace, "namespace", 256);
       const title = boundedText(
         obj(descriptor.shortDescription).text || obj(result.message).text || ruleId.replace(/[-_]/g, " "),
         "rule title", 1_024
       );
       const helpText = boundedText(
         obj(resultProperties).remediation || obj(resultProperties).recommendation || obj(descriptor.help).text ||
-        "Review the Kubescape control details and remediate the configuration before deployment.",
+        "Review the source scanner rule and validate the finding in the target environment before remediation.",
         "recommendation", 4_096
       );
       findings.push({
@@ -101,7 +112,7 @@ export function analysisFromSarif(raw: unknown): Analysis {
 
   return {
     source: "sarif",
-    scanner_name: String(obj(obj(runs[0]).tool).driver ? obj(obj(obj(runs[0]).tool).driver).name || "External scanner" : "External scanner"),
+    scanner_name: primaryScannerName,
     risk_score: score,
     risk_level: risk,
     summary: { workloads_analyzed: manifestsWithFindings.size, documents_ignored: 0, findings: findings.length, by_severity: bySeverity },

@@ -12,13 +12,13 @@ Deployment Dash Intelligence reviews Kubernetes YAML and JSON manifests, explain
 - Handles multi-document YAML.
 - Reports configuration and container-hardening findings with severity, evidence paths, and remediation suggestions.
 - Calculates a transparent, heuristic 0–100 risk score from explicit rule weights.
-- Imports Kubescape SARIF reports for review in the dashboard.
+- Imports SARIF 2.1.0 reports from compatible scanners, including Kubescape, for review in the dashboard.
 - Provides a Node.js CLI and a composite GitHub Action using the shared TypeScript rules engine.
 - Includes an optional FastAPI endpoint for private/local integrations.
 
 ## Try it
 
-Open the [live demo](https://sunkaradp.github.io/deployment-dash-intelligence/) and load a Kubernetes YAML or JSON manifest.
+Open the [live demo](https://sunkaradp.github.io/deployment-dash-intelligence/) and load a Kubernetes YAML/JSON manifest or a compatible SARIF 2.1.0 report.
 
 The browser uses the TypeScript rules engine locally by default. The public static demo does not require Kubernetes credentials or a hosted API. Do not upload secrets, kubeconfigs, private keys, customer manifests, or production data to the public demo.
 
