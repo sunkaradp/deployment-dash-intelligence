@@ -1,6 +1,7 @@
 # ruff: noqa: I001
 """Deterministic, read-only checks for Kubernetes workload manifests."""
 from dataclasses import asdict, dataclass
+import re
 from typing import Any
 
 import yaml
@@ -20,9 +21,12 @@ class Finding:
     path: str
     recommendation: str
     points: int
+    resource: str | None = None
+    container: str | None = None
+    namespace: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
-        return asdict(self)
+        return {key: value for key, value in asdict(self).items() if value is not None}
 
 
 class ManifestError(ValueError):
@@ -105,6 +109,25 @@ def _containers(pod_spec: dict[str, Any]) -> list[dict[str, Any]]:
     return [_mapping(item) for item in values]
 
 
+def _annotate_findings(
+    findings: list[Finding],
+    start: int,
+    resource: str,
+    namespace: str,
+    containers: list[dict[str, Any]],
+) -> None:
+    for finding in findings[start:]:
+        finding.resource = resource
+        finding.namespace = namespace or None
+        match = re.search(r"containers\[(\d+)\]", finding.path)
+        if match:
+            container_index = int(match.group(1))
+            if container_index < len(containers):
+                name = containers[container_index].get("name")
+                if isinstance(name, str):
+                    finding.container = name
+
+
 def analyze_documents(yaml_text: str) -> dict[str, Any]:
     """Analyze supported Kubernetes workloads and return explainable findings."""
     try:
@@ -143,6 +166,15 @@ def analyze_documents(yaml_text: str) -> dict[str, Any]:
 
         analyzed += 1
         base = f"documents[{index}]"
+        metadata = _mapping(raw.get("metadata"))
+        workload_name = metadata.get("name")
+        if not isinstance(workload_name, str) or not workload_name:
+            workload_name = "name not set"
+        workload_identity = f"{kind}/{workload_name}"
+        namespace = metadata.get("namespace")
+        if not isinstance(namespace, str):
+            namespace = ""
+        finding_start = len(findings)
         pod_spec = _pod_spec(raw, kind)
         containers = _containers(pod_spec)
 
@@ -152,6 +184,7 @@ def analyze_documents(yaml_text: str) -> dict[str, Any]:
                 "The workload pod template has no valid containers.", base,
                 "Define at least one container in the pod template.", 25,
             ))
+            _annotate_findings(findings, finding_start, workload_identity, namespace, containers)
             continue
 
         if kind in {"Deployment", "StatefulSet"}:
@@ -356,6 +389,8 @@ def analyze_documents(yaml_text: str) -> dict[str, Any]:
                 "Disable host networking unless the workload has a reviewed need for it.", 15,
             ))
 
+        _annotate_findings(findings, finding_start, workload_identity, namespace, containers)
+
     if analyzed == 0:
         raise ManifestError(
             "No supported workload found. Supported kinds: " + ", ".join(sorted(SUPPORTED_KINDS))
@@ -376,6 +411,7 @@ def analyze_documents(yaml_text: str) -> dict[str, Any]:
         risk = "low"
 
     return {
+        "source": "yaml",
         "risk_score": score,
         "risk_level": risk,
         "summary": {
