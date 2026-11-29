@@ -6,6 +6,12 @@ import { analysisFromSarif } from "../.cli-build/sarif.js";
 
 const MAX_FILES = 200;
 const MAX_FILE_BYTES = 1_000_000;
+const MAX_TOTAL_INPUT_BYTES = 20_000_000;
+
+function addFile(target, files) {
+  if (files.length >= MAX_FILES) throw new Error(`Input contains more than ${MAX_FILES} input files.`);
+  files.push(target);
+}
 
 function usage() {
   process.stdout.write("Deploy Dash CLI\n\nUsage: npm run deploydash -- <file-or-directory> [--json]\n\nScans YAML/JSON Kubernetes manifests and imports SARIF 2.1.0 reports. Read-only; no cluster access.\n");
@@ -14,7 +20,7 @@ function usage() {
 async function collect(target, files) {
   const info = await stat(target);
   if (info.isFile()) {
-    if (/\.(ya?ml|json|sarif)$/i.test(target)) files.push(target);
+    if (/\.(ya?ml|json|sarif)$/i.test(target)) addFile(target, files);
     return;
   }
   if (!info.isDirectory()) return;
@@ -23,7 +29,7 @@ async function collect(target, files) {
     if (entry.name.startsWith(".") || entry.name === "node_modules") continue;
     const child = path.join(target, entry.name);
     if (entry.isDirectory()) await collect(child, files);
-    else if (entry.isFile() && /\.(ya?ml|json|sarif)$/i.test(entry.name)) files.push(child);
+    else if (entry.isFile() && /\.(ya?ml|json|sarif)$/i.test(entry.name)) addFile(child, files);
     if (files.length > MAX_FILES) throw new Error(`Input contains more than ${MAX_FILES} input files.`);
   }
 }
@@ -42,10 +48,16 @@ try {
     await collect(target, files);
   }
   const uniqueFiles = [...new Set(files)].sort();
+  if (uniqueFiles.length > MAX_FILES) throw new Error(`Input contains more than ${MAX_FILES} unique input files.`);
   if (!uniqueFiles.length) throw new Error("No .yaml, .yml, .json or .sarif input files found.");
   const reports = [];
+  let totalInputBytes = 0;
   for (const file of uniqueFiles) {
     const info = await stat(file);
+    totalInputBytes += info.size;
+    if (totalInputBytes > MAX_TOTAL_INPUT_BYTES) {
+      throw new Error(`Combined input exceeds the ${(MAX_TOTAL_INPUT_BYTES / 1_000_000).toFixed(0)} MB safety limit.`);
+    }
     if (info.size > MAX_FILE_BYTES) {
       reports.push({ file: path.relative(process.cwd(), file), error: "File exceeds the 1 MB safety limit." });
       continue;

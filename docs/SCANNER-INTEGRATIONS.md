@@ -49,7 +49,7 @@ Trivy documents SARIF 2.1.0 output and lists vulnerability, misconfiguration, se
 
 ~~~bash
 mkdir -p reports/sarif
-checkov -d infra -o sarif \
+checkov -d infra -o cli -o sarif \\
   --output-file-path console,reports/sarif/checkov.sarif
 ~~~
 
@@ -114,7 +114,7 @@ npm ci
 npm run deploydash -- ../reports/sarif --json
 ~~~
 
-The CLI returns:
+The CLI limits a scan to 200 input files, 1 MB per file and 20 MB total input. The CLI returns:
 - 0 when no findings were reported.
 - 1 when findings were detected.
 - 2 for input or analysis errors.

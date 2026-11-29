@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, truncateSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -76,6 +76,40 @@ test("CLI still analyzes Kubernetes YAML manifests", () => {
     const result = JSON.parse(run.stdout).reports[0];
     assert.equal(result.source, "yaml");
     assert.ok(result.findings.length > 0);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+
+test("CLI enforces the file-count limit for individually supplied paths", () => {
+  const directory = mkdtempSync(path.join(tmpdir(), "deploydash-count-limit-"));
+  try {
+    const files = Array.from({ length: 201 }, (_, index) => {
+      const file = path.join(directory, "manifest-" + index + ".yaml");
+      writeFileSync(file, "");
+      return file;
+    });
+    const run = spawnSync(process.execPath, [cliPath, ...files, "--json"], { encoding: "utf8" });
+    assert.equal(run.status, 2);
+    assert.match(run.stderr, /more than 200 input files/);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("CLI enforces a combined byte limit across many individually valid-sized inputs", () => {
+  const directory = mkdtempSync(path.join(tmpdir(), "deploydash-total-size-"));
+  try {
+    const files = Array.from({ length: 21 }, (_, index) => {
+      const file = path.join(directory, "report-" + index + ".sarif");
+      writeFileSync(file, "");
+      truncateSync(file, 1_000_000);
+      return file;
+    });
+    const run = spawnSync(process.execPath, [cliPath, ...files, "--json"], { encoding: "utf8" });
+    assert.equal(run.status, 2);
+    assert.match(run.stderr, /Combined input exceeds the 20 MB safety limit/);
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
