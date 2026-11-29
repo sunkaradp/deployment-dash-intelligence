@@ -17,10 +17,14 @@ export function analysisFromSarif(raw: unknown): Analysis {
 
   let importedResultCount = 0;
   let importedRuleCount = 0;
+  let primaryScannerName = "External scanner";
+  let primaryScannerSet = false;
   for (const runValue of runs) {
     const run = record(runValue, "run " + (findings.length + 1));
     const tool = record(run.tool, "tool");
     const driver = record(tool.driver, "driver");
+    const runScannerName = boundedText(driver.name || "External scanner", "tool name", 256) || "External scanner";
+    if (!primaryScannerSet) { primaryScannerName = runScannerName; primaryScannerSet = true; }
     if (driver.rules != null && !Array.isArray(driver.rules)) throw new Error("SARIF rules must be an array.");
     const rules = (driver.rules || []).map((rule: unknown, index: number) => record(rule, "rule " + (index + 1)));
     const rulesById = new Map<string, Record<string, any>>();
@@ -35,7 +39,7 @@ export function analysisFromSarif(raw: unknown): Analysis {
       importedResultCount += 1;
       if (importedResultCount > MAX_FINDINGS) throw new Error("SARIF report exceeds the 5,000-result safety limit.");
       const result = record(item, "result " + importedResultCount);
-      const ruleId = boundedText(result.ruleId, "rule ID", 256) || "KUBESCAPE_FINDING";
+      const ruleId = boundedText(result.ruleId, "rule ID", 256) || "EXTERNAL_SCANNER_FINDING";
       const ruleIndex = Number.isInteger(result.ruleIndex) ? Number(result.ruleIndex) : -1;
       const descriptor = rulesById.get(ruleId) || (ruleIndex >= 0 && ruleIndex < rules.length ? rules[ruleIndex] : undefined) || {};
       const resultProperties = result.properties == null ? {} : record(result.properties, "result properties");
@@ -82,7 +86,7 @@ export function analysisFromSarif(raw: unknown): Analysis {
       );
       const helpText = boundedText(
         obj(resultProperties).remediation || obj(resultProperties).recommendation || obj(descriptor.help).text ||
-        "Review the Kubescape control details and remediate the configuration before deployment.",
+        "Review the source scanner rule and validate the finding in the target environment before remediation.",
         "recommendation", 4_096
       );
       findings.push({
@@ -108,7 +112,7 @@ export function analysisFromSarif(raw: unknown): Analysis {
 
   return {
     source: "sarif",
-    scanner_name: String(obj(obj(runs[0]).tool).driver ? obj(obj(obj(runs[0]).tool).driver).name || "External scanner" : "External scanner"),
+    scanner_name: primaryScannerName,
     risk_score: score,
     risk_level: risk,
     summary: { workloads_analyzed: manifestsWithFindings.size, documents_ignored: 0, findings: findings.length, by_severity: bySeverity },
