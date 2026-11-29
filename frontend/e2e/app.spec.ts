@@ -122,3 +122,27 @@ test("marketing site uses motion and respects reduced-motion preferences", async
   const reducedMotion = await orbit.evaluate((element) => getComputedStyle(element).animationDuration);
   expect(reducedMotion).toBe("1e-05s");
 });
+
+
+test("analyzer results and selected finding inspector animate into view", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: /Analyze a manifest/i }).click();
+  await page.getByRole("button", { name: /Analyze manifest/i }).click();
+
+  const scoreRing = page.locator(".score-ring");
+  const scoreAnimation = await scoreRing.evaluate((element) => getComputedStyle(element).animationName);
+  expect(scoreAnimation).toContain("dd-score-arrive");
+
+  const inspector = page.locator(".finding-detail");
+  const inspectorAnimation = await inspector.evaluate((element) => getComputedStyle(element).animationName);
+  expect(inspectorAnimation).toContain("dd-inspector-arrive");
+
+  const secondFinding = page.locator(".finding-item").nth(1);
+  await secondFinding.click();
+  await expect(secondFinding).toHaveClass(/selected/);
+  await expect(inspector).toBeVisible();
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const reducedMotion = await scoreRing.evaluate((element) => getComputedStyle(element).animationName);
+  expect(reducedMotion).toBe("none");
+});
