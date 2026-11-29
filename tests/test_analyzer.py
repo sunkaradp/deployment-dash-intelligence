@@ -453,3 +453,38 @@ spec:
         if item["rule_id"] in {"MISSING_READINESSPROBE", "MISSING_LIVENESSPROBE"}
     }
     assert probe_findings == {"MISSING_READINESSPROBE", "MISSING_LIVENESSPROBE"}
+
+
+def test_yaml_12_boolean_words_match_typescript_parser():
+    result = analyze_documents("""
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: yaml-boolean-words
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: yaml-boolean-words
+  template:
+    metadata:
+      labels:
+        app: yaml-boolean-words
+    spec:
+      hostPID: on
+      automountServiceAccountToken: off
+      containers:
+        - name: app
+          image: example/app:1.0.0
+          securityContext:
+            privileged: yes
+            runAsNonRoot: yes
+            allowPrivilegeEscalation: no
+""")
+    rule_ids = {item["rule_id"] for item in result["findings"]}
+    # YAML 1.2 treats yes/no/on/off as strings, not booleans.
+    assert "HOST_PID_ENABLED" not in rule_ids
+    assert "SERVICE_ACCOUNT_TOKEN_AUTOMOUNTED" not in rule_ids
+    assert "PRIVILEGED_CONTAINER" not in rule_ids
+    assert "PRIVILEGE_ESCALATION_ALLOWED" not in rule_ids
+    assert "RUN_AS_NON_ROOT_NOT_SET" in rule_ids
