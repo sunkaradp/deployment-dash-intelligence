@@ -489,3 +489,43 @@ spec:
     assert ("RUN_AS_NON_ROOT_NOT_SET", "documents[0].spec.template.spec.containers[0].securityContext.runAsNonRoot") not in signatures
     assert ("RUN_AS_ROOT", "documents[0].spec.template.spec.containers[0].securityContext.runAsUser") in signatures
     assert ("SECCOMP_PROFILE_NOT_SET", "documents[0].spec.template.spec.containers[0].securityContext.seccompProfile") in signatures
+
+
+def test_javascript_truthiness_and_unhashable_seccomp_values_are_safe():
+    result = analyze_documents("""
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: malformed-truthy-values
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: malformed-truthy-values
+  template:
+    metadata:
+      labels:
+        app: malformed-truthy-values
+    spec:
+      volumes:
+        - name: unusual-host-path
+          hostPath:
+            path: {}
+      containers:
+        - name: app
+          image: example/app:1.0.0
+          resources:
+            requests:
+              cpu: []
+              memory: {}
+            limits:
+              memory: []
+          securityContext:
+            seccompProfile:
+              type: []
+""")
+    rule_ids = {item["rule_id"] for item in result["findings"]}
+    assert "MISSING_RESOURCE_REQUESTS" not in rule_ids
+    assert "MISSING_MEMORY_LIMIT" not in rule_ids
+    assert "HOST_PATH_VOLUME" in rule_ids
+    assert "SECCOMP_PROFILE_NOT_SET" in rule_ids
