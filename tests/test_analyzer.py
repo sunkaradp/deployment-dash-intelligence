@@ -453,3 +453,22 @@ spec:
         if item["rule_id"] in {"MISSING_READINESSPROBE", "MISSING_LIVENESSPROBE"}
     }
     assert probe_findings == {"MISSING_READINESSPROBE", "MISSING_LIVENESSPROBE"}
+
+
+def test_non_string_or_unhashable_kind_values_are_ignored():
+    source = """
+apiVersion: v1
+kind: []
+metadata:
+  name: malformed-list-kind
+---
+apiVersion: v1
+kind:
+  unexpected: value
+metadata:
+  name: malformed-mapping-kind
+---
+""" + SAFE_WORKLOAD
+    result = analyze_documents(source)
+    assert result["summary"]["workloads_analyzed"] == 1
+    assert result["summary"]["documents_ignored"] == 2
