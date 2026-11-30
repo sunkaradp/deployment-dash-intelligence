@@ -91,6 +91,8 @@ test("landing page and analyzer remain usable on a phone viewport", async ({ pag
 
   await page.getByRole("button", { name: /Analyze a manifest/i }).click();
   await expect(page.getByRole("heading", { name: /Know the risk/i })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Release timeline" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Infrastructure map" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
 
   await page.getByRole("button", { name: /Analyze manifest/i }).click();
@@ -145,4 +147,48 @@ test("analyzer results and selected finding inspector animate into view", async 
   await page.emulateMedia({ reducedMotion: "reduce" });
   const reducedMotion = await scoreRing.evaluate((element) => getComputedStyle(element).animationName);
   expect(reducedMotion).toBe("none");
+});
+
+
+test("release timeline tracks local readiness, finding review and report export", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: /Analyze a manifest/i }).click();
+  await expect(page.getByRole("heading", { name: "Release timeline" })).toBeVisible();
+  await expect(page.locator(".timeline-step").nth(1).locator("small")).toHaveText("Waiting for analysis");
+
+  await page.getByRole("button", { name: /Analyze manifest/i }).click();
+  await expect(page.locator(".timeline-step").nth(1).locator("small")).toHaveText("Checks completed");
+
+  const secondFinding = page.locator(".finding-item").nth(1);
+  await secondFinding.click();
+  await expect(page.locator(".timeline-metadata span").first()).toHaveText(/1 of .* finding\(s\) opened/);
+
+  const downloadPromise = page.waitForEvent("download");
+  await page.getByRole("button", { name: /Export report/i }).click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toBe("deployment-readiness-report.json");
+  await expect(page.locator(".timeline-step").nth(3).locator("small")).toHaveText("JSON exported");
+});
+
+test("infrastructure map exposes interactive local processing stages and respects reduced motion", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: /Analyze a manifest/i }).click();
+
+  const flow = page.getByRole("group", { name: "Local analysis flow" });
+  await expect(flow).toBeVisible();
+  const checksNode = page.getByRole("button", { name: "Inspect Rule checks node" });
+  await checksNode.click();
+  await expect(checksNode).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("heading", { name: "Rule checks" })).toBeVisible();
+
+  await page.getByRole("button", { name: /Analyze manifest/i }).click();
+  await expect(flow).toHaveClass(/is-analyzed/);
+  await expect(page.getByText(/signals/).first()).toBeVisible();
+
+  await page.getByRole("button", { name: "Inspect JSON report node" }).click();
+  await expect(page.getByRole("heading", { name: "JSON report" })).toBeVisible();
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const signalAnimation = await flow.locator(".infra-route").evaluate((element) => getComputedStyle(element, "::after").animationName);
+  expect(signalAnimation).toBe("none");
 });
