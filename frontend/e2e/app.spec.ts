@@ -91,6 +91,8 @@ test("landing page and analyzer remain usable on a phone viewport", async ({ pag
 
   await page.getByRole("button", { name: /Analyze a manifest/i }).click();
   await expect(page.getByRole("heading", { name: /Know the risk/i })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Release timeline" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Infrastructure map" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
 
   await page.getByRole("button", { name: /Analyze manifest/i }).click();
@@ -152,14 +154,14 @@ test("release timeline tracks local readiness, finding review and report export"
   await page.goto("/");
   await page.getByRole("button", { name: /Analyze a manifest/i }).click();
   await expect(page.getByRole("heading", { name: "Release timeline" })).toBeVisible();
-  await expect(page.getByText("Waiting for analysis")).toBeVisible();
+  await expect(page.locator(".timeline-step").nth(1).locator("small")).toHaveText("Waiting for analysis");
 
   await page.getByRole("button", { name: /Analyze manifest/i }).click();
   await expect(page.getByText("Checks completed")).toBeVisible();
 
   const secondFinding = page.locator(".finding-item").nth(1);
   await secondFinding.click();
-  await expect(page.getByText(/1 of .* finding\\(s\\) opened/)).toBeVisible();
+  await expect(page.locator(".timeline-metadata span").first()).toHaveText(/1 of .* finding\(s\) opened/);
 
   const downloadPromise = page.waitForEvent("download");
   await page.getByRole("button", { name: /Export report/i }).click();
