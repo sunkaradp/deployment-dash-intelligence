@@ -167,7 +167,7 @@ test("release timeline tracks local readiness, finding review and report export"
   await page.getByRole("button", { name: /Export report/i }).click();
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toBe("deployment-readiness-report.json");
-  await expect(page.getByText("JSON exported")).toBeVisible();
+  await expect(page.locator(".timeline-step").nth(3).locator("small")).toHaveText("JSON exported");
 });
 
 test("infrastructure map exposes interactive local processing stages and respects reduced motion", async ({ page }) => {
