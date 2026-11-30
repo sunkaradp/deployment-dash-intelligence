@@ -146,3 +146,47 @@ test("analyzer results and selected finding inspector animate into view", async 
   const reducedMotion = await scoreRing.evaluate((element) => getComputedStyle(element).animationName);
   expect(reducedMotion).toBe("none");
 });
+
+
+test("release timeline tracks local readiness, finding review and report export", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: /Analyze a manifest/i }).click();
+  await expect(page.getByRole("heading", { name: "Release timeline" })).toBeVisible();
+  await expect(page.getByText("Waiting for analysis")).toBeVisible();
+
+  await page.getByRole("button", { name: /Analyze manifest/i }).click();
+  await expect(page.getByText("Checks completed")).toBeVisible();
+
+  const secondFinding = page.locator(".finding-item").nth(1);
+  await secondFinding.click();
+  await expect(page.getByText(/1 of .* finding\\(s\\) opened/)).toBeVisible();
+
+  const downloadPromise = page.waitForEvent("download");
+  await page.getByRole("button", { name: /Export report/i }).click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toBe("deployment-readiness-report.json");
+  await expect(page.getByText("JSON exported")).toBeVisible();
+});
+
+test("infrastructure map exposes interactive local processing stages and respects reduced motion", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: /Analyze a manifest/i }).click();
+
+  const flow = page.getByRole("group", { name: "Local analysis flow" });
+  await expect(flow).toBeVisible();
+  const checksNode = page.getByRole("button", { name: "Inspect Rule checks node" });
+  await checksNode.click();
+  await expect(checksNode).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("heading", { name: "Rule checks" })).toBeVisible();
+
+  await page.getByRole("button", { name: /Analyze manifest/i }).click();
+  await expect(flow).toHaveClass(/is-analyzed/);
+  await expect(page.getByText(/signals/).first()).toBeVisible();
+
+  await page.getByRole("button", { name: "Inspect JSON report node" }).click();
+  await expect(page.getByRole("heading", { name: "JSON report" })).toBeVisible();
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const signalAnimation = await flow.locator(".infra-route").evaluate((element) => getComputedStyle(element, "::after").animationName);
+  expect(signalAnimation).toBe("none");
+});
