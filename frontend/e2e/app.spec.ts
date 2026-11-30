@@ -157,7 +157,7 @@ test("release timeline tracks local readiness, finding review and report export"
   await expect(page.locator(".timeline-step").nth(1).locator("small")).toHaveText("Waiting for analysis");
 
   await page.getByRole("button", { name: /Analyze manifest/i }).click();
-  await expect(page.getByText("Checks completed")).toBeVisible();
+  await expect(page.locator(".timeline-step").nth(1).locator("small")).toHaveText("Checks completed");
 
   const secondFinding = page.locator(".finding-item").nth(1);
   await secondFinding.click();
