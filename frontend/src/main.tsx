@@ -77,6 +77,43 @@ spec:
             allowPrivilegeEscalation: false
 `;
 function findingKey(item: Finding) { return [item.scanner_name || "", item.rule_id, item.path, item.message].join("::"); }
+
+type PipelineNodeKey = "manifest" | "engine" | "checks" | "findings" | "report";
+type ProgressState = "complete" | "active" | "waiting";
+
+const PIPELINE_NODES = [
+  {
+    id: "manifest" as const, title: "Manifest", caption: "LOCAL INPUT", icon: FileCode2,
+    description: "The YAML or JSON workload definition is read in this browser session. No manifest content is sent to a hosted analyzer.",
+    input: "Pasted YAML, JSON, or an uploaded local file",
+    output: "Configuration supplied to the local analyzer"
+  },
+  {
+    id: "engine" as const, title: "Local analyzer", caption: "DETERMINISTIC", icon: Layers3,
+    description: "The browser runs the project's deterministic parsing and analysis logic against the supplied input. No cluster credentials or remote execution are involved.",
+    input: "The manifest or imported SARIF report",
+    output: "Normalized workload data and analysis results"
+  },
+  {
+    id: "checks" as const, title: "Rule checks", caption: "SECURITY + RELIABILITY", icon: ShieldCheck,
+    description: "Explicit configuration rules evaluate supported Kubernetes workload settings and surface advisory security and reliability signals.",
+    input: "Parsed workload configuration",
+    output: "Rule matches with evidence paths and severity"
+  },
+  {
+    id: "findings" as const, title: "Findings", caption: "REVIEW QUEUE", icon: Gauge,
+    description: "Findings are grouped into a reviewable result set with severity, resource context, evidence and remediation guidance.",
+    input: "Rule matches or imported scanner findings",
+    output: "Risk indicator, filters and finding details"
+  },
+  {
+    id: "report" as const, title: "JSON report", caption: "LOCAL EXPORT", icon: ArrowDownToLine,
+    description: "The reviewed result can be exported as a JSON file from the browser. Export does not deploy, patch or change a cluster.",
+    input: "The current local analysis result",
+    output: "deployment-readiness-report.json"
+  }
+] as const;
+
 function App() {
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || !("IntersectionObserver" in window)) return;
@@ -109,15 +146,93 @@ function App() {
   const [ruleFilter, setRuleFilter] = useState("all");
   const [selected, setSelected] = useState("");
   const [fileName, setFileName] = useState("");
+  const [activeTimelineStage, setActiveTimelineStage] = useState(0);
+  const [selectedPipelineNode, setSelectedPipelineNode] = useState<PipelineNodeKey>("manifest");
+  const [reviewedFindings, setReviewedFindings] = useState<string[]>([]);
+  const [reportExported, setReportExported] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    setReviewedFindings([]);
+    setReportExported(false);
+    if (!analysis) {
+      setActiveTimelineStage(0);
+      setSelectedPipelineNode("manifest");
+    }
+  }, [analysis, yaml, fileName]);
   const visible = useMemo(() => analysis ? analysis.findings.filter((item) => (filter === "all" || item.severity === filter) && (resourceFilter === "all" || item.resource === resourceFilter) && (ruleFilter === "all" || item.rule_id === ruleFilter) && (!search.trim() || [item.title,item.message,item.path,item.rule_id,item.resource,item.container,item.namespace,item.scanner_name,item.scanner_version].join(" ").toLowerCase().includes(search.trim().toLowerCase()))) : [], [analysis, filter, resourceFilter, ruleFilter, search]);
   const resources = useMemo(() => analysis ? Array.from(new Set(analysis.findings.map((item) => item.resource || "Workload not specified"))) : [], [analysis]);
   const rules = useMemo(() => analysis ? Array.from(new Set(analysis.findings.map((item) => item.rule_id))) : [], [analysis]);
   const activeFilterCount = Number(filter !== "all") + Number(resourceFilter !== "all") + Number(ruleFilter !== "all") + Number(Boolean(search.trim()));
   function resetFilters() { setFilter("all"); setResourceFilter("all"); setRuleFilter("all"); setSearch(""); }
   const selectedFinding = visible.find((item) => findingKey(item) === selected) || visible[0];
+  const timelineStages: Array<{ title: string; status: ProgressState; label: string; description: string; metadata: string }> = [
+    {
+      title: "Manifest staged",
+      status: yaml.trim() || fileName ? "complete" : "waiting",
+      label: yaml.trim() || fileName ? "Input ready" : "Waiting for input",
+      description: "The source configuration is available locally and can be inspected without sending manifest content to a server.",
+      metadata: (fileName || "Editor manifest") + " · " + yaml.split("\n").length + " lines"
+    },
+    {
+      title: "Risk checks run",
+      status: analysis ? "complete" : "waiting",
+      label: analysis ? "Checks completed" : "Waiting for analysis",
+      description: analysis
+        ? "The local analysis finished. Review the risk indicator and the findings generated from this input."
+        : "Run Analyze manifest to execute the deterministic checks in this browser.",
+      metadata: analysis ? analysis.summary.workloads_analyzed + " workload(s) / artifact(s) · " + analysis.summary.findings + " finding(s)" : "No scan result in this session yet"
+    },
+    {
+      title: "Findings inspected",
+      status: analysis && (reviewedFindings.length > 0 || analysis.summary.findings === 0) ? "complete" : analysis ? "active" : "waiting",
+      label: !analysis ? "Waiting for analysis" : analysis.summary.findings === 0 ? "No findings to inspect" : reviewedFindings.length > 0 ? reviewedFindings.length + " inspected" : "Ready for review",
+      description: !analysis
+        ? "Run a scan before reviewing findings."
+        : analysis.summary.findings === 0
+          ? "The current scan returned no configured findings. There is nothing to triage in this result."
+          : "Select a finding in the review list to inspect its evidence, affected resource and recommended next step.",
+      metadata: analysis ? reviewedFindings.length + " of " + analysis.summary.findings + " finding(s) opened" : "Finding details appear after analysis"
+    },
+    {
+      title: "Report exported",
+      status: reportExported ? "complete" : analysis ? "active" : "waiting",
+      label: reportExported ? "JSON exported" : analysis ? "Ready to export" : "Waiting for analysis",
+      description: reportExported
+        ? "The JSON report was generated and the browser download was triggered for this session."
+        : analysis
+          ? "Export the current analysis result as deployment-readiness-report.json when you are ready."
+          : "A report becomes available after an analysis result exists.",
+      metadata: reportExported ? "deployment-readiness-report.json" : "Optional local download"
+    }
+  ];
+  const selectedTimelineStage = timelineStages[activeTimelineStage] || timelineStages[0];
+  const pipelineStatuses: Record<PipelineNodeKey, { label: string; tone: "complete" | "active" | "attention" | "waiting" }> = {
+    manifest: { label: yaml.trim() || fileName ? "Ready" : "Empty", tone: yaml.trim() || fileName ? "complete" : "waiting" },
+    engine: analysis ? { label: "Executed", tone: "complete" } : { label: "Awaiting scan", tone: "waiting" },
+    checks: analysis ? (analysis.summary.findings > 0 ? { label: analysis.summary.findings + " signals", tone: "attention" } : { label: "No findings", tone: "complete" }) : { label: "Not run", tone: "waiting" },
+    findings: analysis ? (analysis.summary.findings > 0 ? { label: analysis.summary.findings + " to review", tone: "active" } : { label: "Clear", tone: "complete" }) : { label: "Not generated", tone: "waiting" },
+    report: reportExported ? { label: "Exported", tone: "complete" } : analysis ? { label: "Available", tone: "active" } : { label: "Not generated", tone: "waiting" }
+  };
+  const activePipelineNode = PIPELINE_NODES.find((node) => node.id === selectedPipelineNode) || PIPELINE_NODES[0];
+  const ActivePipelineIcon = activePipelineNode.icon;
+  const activePipelineStatus = pipelineStatuses[activePipelineNode.id];
+  function selectTimelineStage(index: number) {
+    setActiveTimelineStage(index);
+    setSelectedPipelineNode((["manifest", "engine", "findings", "report"] as PipelineNodeKey[])[index]);
+  }
+  function selectPipelineNode(id: PipelineNodeKey) {
+    setSelectedPipelineNode(id);
+    setActiveTimelineStage(id === "manifest" ? 0 : id === "report" ? 3 : id === "findings" ? 2 : 1);
+  }
+  function inspectFinding(item: Finding) {
+    const key = findingKey(item);
+    setSelected(key);
+    setReviewedFindings((current) => current.includes(key) ? current : [...current, key]);
+    setActiveTimelineStage(2);
+    setSelectedPipelineNode("findings");
+  }
   function run() {
-    try { const result = analyzeYaml(yaml); setAnalysis(result); setError(""); setFilter("all"); setSearch(""); setResourceFilter("all"); setRuleFilter("all"); setSelected(result.findings[0] ? findingKey(result.findings[0]) : ""); }
+    try { const result = analyzeYaml(yaml); setAnalysis(result); setError(""); setFilter("all"); setSearch(""); setResourceFilter("all"); setRuleFilter("all"); setSelected(result.findings[0] ? findingKey(result.findings[0]) : ""); setActiveTimelineStage(1); setSelectedPipelineNode("engine"); }
     catch (err) { setAnalysis(null); setError(err instanceof Error ? err.message : "Analysis failed."); }
   }
   function loadFile(file?: File) {
@@ -215,6 +330,7 @@ function App() {
     const url = URL.createObjectURL(blob); const a = document.createElement("a");
     a.href = url; a.download = "deployment-readiness-report.json"; a.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1_000);
+    setReportExported(true); setActiveTimelineStage(3); setSelectedPipelineNode("report");
   }
   if (view === "home") return <div className="marketing-shell">
     <header className="marketing-nav">
@@ -295,11 +411,62 @@ function App() {
               </div>
               <div className="findings-panel panel"><div className="findings-head"><div><h2>Findings <span>{visible.length === analysis.findings.length ? "All " + analysis.findings.length : visible.length + " of " + analysis.findings.length}</span></h2><p>{activeFilterCount ? activeFilterCount + " active filter" + (activeFilterCount === 1 ? "" : "s") + " · " : ""}Search and filter scanner results by severity, resource or control</p></div><button className="filter-btn" disabled={activeFilterCount === 0} onClick={resetFilters}>Reset filters <RotateCcw size={12}/></button></div><div className="finding-filters"><input aria-label="Search findings" placeholder="Search title, path, message…" value={search} onChange={(e) => setSearch(e.target.value)}/><select aria-label="Filter by resource" value={resourceFilter} onChange={(e) => setResourceFilter(e.target.value)}><option value="all">All resources</option>{resources.map((item) => <option key={item} value={item}>{item}</option>)}</select><select aria-label="Filter by control" value={ruleFilter} onChange={(e) => setRuleFilter(e.target.value)}><option value="all">All controls</option>{rules.map((item) => <option key={item} value={item}>{item}</option>)}</select></div>{activeFilterCount > 0 && <div className="active-filter-bar"><span className="active-filter-label">ACTIVE FILTERS</span>{filter !== "all" && <button className="filter-chip" onClick={() => setFilter("all")}>Severity: {filter} <X size={11}/></button>}{resourceFilter !== "all" && <button className="filter-chip" onClick={() => setResourceFilter("all")}>Resource: {resourceFilter} <X size={11}/></button>}{ruleFilter !== "all" && <button className="filter-chip" onClick={() => setRuleFilter("all")}>Control: {ruleFilter} <X size={11}/></button>}{search.trim() && <button className="filter-chip" onClick={() => setSearch("")}>Search: “{search.trim()}” <X size={11}/></button>}<button className="clear-filter-link" onClick={resetFilters}>Clear all</button></div>}
                 {visible.length === 0 ? <div className="no-findings"><CheckCircle2 size={22}/><strong>No findings in this category</strong><span>Nothing to review here.</span></div> :
-                  <div className="finding-list">{visible.map((item) => <button key={findingKey(item)} className={"finding-item " + (selectedFinding === item ? "selected" : "")} onClick={() => setSelected(findingKey(item))}><span className={"finding-symbol " + item.severity}>{item.severity === "critical" || item.severity === "high" ? <AlertTriangle size={15}/> : <Info size={15}/>}</span><span className="finding-main"><strong>{item.title}</strong><small>{item.resource || "Resource not specified"}{item.container ? " · " + item.container : ""} · {item.path}{analysis.source === "sarif" && item.scanner_name ? " · " + item.scanner_name : ""}</small></span><span className={"severity-tag " + item.severity}>{item.severity}</span><ArrowRight size={14} className="finding-arrow"/></button>)}</div>}
+                  <div className="finding-list">{visible.map((item) => <button key={findingKey(item)} className={"finding-item " + (selectedFinding === item ? "selected" : "")} onClick={() => inspectFinding(item)}><span className={"finding-symbol " + item.severity}>{item.severity === "critical" || item.severity === "high" ? <AlertTriangle size={15}/> : <Info size={15}/>}</span><span className="finding-main"><strong>{item.title}</strong><small>{item.resource || "Resource not specified"}{item.container ? " · " + item.container : ""} · {item.path}{analysis.source === "sarif" && item.scanner_name ? " · " + item.scanner_name : ""}</small></span><span className={"severity-tag " + item.severity}>{item.severity}</span><ArrowRight size={14} className="finding-arrow"/></button>)}</div>}
                 {selectedFinding && <div key={findingKey(selectedFinding)} className="finding-detail"><div className="detail-top"><span>SELECTED FINDING</span><code>{selectedFinding.rule_id}</code></div><h3>{selectedFinding.title}</h3><p>{selectedFinding.message}</p><div className="resource-meta"><span><b>Resource</b>{selectedFinding.resource || "Not provided by scanner"}</span>{selectedFinding.container && <span><b>Container</b>{selectedFinding.container}</span>}<span><b>Namespace</b>{selectedFinding.namespace || "Not provided by scanner"}</span>{analysis.source === "sarif" && <span><b>Scanner</b>{selectedFinding.scanner_name || analysis.scanner_name || "Not provided"}</span>}{analysis.source === "sarif" && selectedFinding.scanner_version && <span><b>Scanner version</b>{selectedFinding.scanner_version}</span>}{analysis.source === "sarif" && selectedFinding.source_severity && <span><b>Source severity</b>{selectedFinding.source_severity}</span>}{analysis.source === "sarif" && selectedFinding.source_level && <span><b>SARIF level</b>{selectedFinding.source_level}</span>}{analysis.source === "sarif" && selectedFinding.source_security_score !== undefined && <span><b>Source security score</b>{selectedFinding.source_security_score.toFixed(1)}/10</span>}</div><div className="detail-path"><Terminal size={13}/><code>{selectedFinding.path}</code><button title="Copy path" onClick={() => navigator.clipboard?.writeText(selectedFinding.path)}><Clipboard size={13}/></button></div><div className="recommendation"><span><Sparkles size={14}/> RECOMMENDATION</span><p>{selectedFinding.recommendation}</p>{selectedFinding.help_uri && <a className="control-link" href={selectedFinding.help_uri} target="_blank" rel="noreferrer">Open scanner control documentation <ArrowRight size={12}/></a>}</div>{analysis.source === "yaml" && proposedFix(selectedFinding) && <div className="fix-preview"><div className="fix-preview-head"><span><FileCode2 size={14}/> PROPOSED YAML PATCH</span><button onClick={() => navigator.clipboard?.writeText(proposedFix(selectedFinding)!.yaml)}><Clipboard size={13}/> Copy snippet</button></div><pre><code>{proposedFix(selectedFinding)!.yaml}</code></pre><p>{proposedFix(selectedFinding)!.note}</p><small>This is a context snippet, not an automatic edit to your manifest. Merge it into the existing field and review before deployment.</small></div>}</div>}
               </div>
             </>}
         </div>
+      </section>
+      <section className="release-experience" aria-label="Release readiness experience">
+        <article className="panel release-panel release-timeline" aria-label="Release readiness timeline">
+          <div className="release-panel-head">
+            <div><span className="eyebrow">RELEASE PATH / LOCAL SESSION</span><h2>Release timeline</h2><p>Track the work required before a deployment decision.</p></div>
+            <span className="session-chip"><i/> SESSION</span>
+          </div>
+          <ol className="timeline-list">
+            {timelineStages.map((stage, index) => <li key={stage.title} className={"timeline-step " + stage.status + (activeTimelineStage === index ? " selected" : "")}>
+              <button type="button" aria-label={"Show " + stage.title + " details"} aria-pressed={activeTimelineStage === index} onClick={() => selectTimelineStage(index)}>
+                <span className="timeline-marker">{stage.status === "complete" ? <CheckCircle2 size={15}/> : <span>{String(index + 1).padStart(2, "0")}</span>}</span>
+                <strong>{stage.title}</strong>
+                <small>{stage.label}</small>
+              </button>
+            </li>)}
+          </ol>
+          <div className="timeline-inspector" aria-live="polite">
+            <div className="timeline-inspector-top"><span>STEP {String(activeTimelineStage + 1).padStart(2, "0")} / STATUS DETAIL</span><b className={"timeline-state " + selectedTimelineStage.status}>{selectedTimelineStage.status === "complete" ? "COMPLETE" : selectedTimelineStage.status === "active" ? "IN PROGRESS" : "WAITING"}</b></div>
+            <h3>{selectedTimelineStage.title}</h3>
+            <p>{selectedTimelineStage.description}</p>
+            <div className="timeline-metadata"><span>{selectedTimelineStage.metadata}</span><span>{selectedTimelineStage.label}</span></div>
+          </div>
+          <p className="timeline-footnote">Session progress only — this is not a historical release feed or a live cluster rollout status.</p>
+        </article>
+        <article className="panel release-panel infra-panel">
+          <div className="release-panel-head">
+            <div><span className="eyebrow">SYSTEM FLOW / BROWSER ONLY</span><h2>Infrastructure map</h2><p>Explore how the local analyzer moves data through each stage.</p></div>
+            <span className="session-chip"><i/> LOCAL FLOW</span>
+          </div>
+          <div className={"infra-map " + (analysis ? "is-analyzed" : "")} role="group" aria-label="Local analysis flow">
+            <div className="infra-route">
+              {PIPELINE_NODES.map((node, index) => {
+                const NodeIcon = node.icon;
+                const status = pipelineStatuses[node.id];
+                return <button type="button" key={node.id} className={"infra-node " + status.tone + (selectedPipelineNode === node.id ? " selected" : "")} aria-label={"Inspect " + node.title + " node"} aria-pressed={selectedPipelineNode === node.id} onClick={() => selectPipelineNode(node.id)}>
+                  <span className="infra-node-top"><small>0{index + 1}</small><i/></span>
+                  <span className="infra-node-icon"><NodeIcon size={18}/></span>
+                  <strong>{node.title}</strong>
+                  <small className="infra-node-caption">{node.caption}</small>
+                  <span className="infra-node-status">{status.label}</span>
+                </button>;
+              })}
+            </div>
+          </div>
+          <div className="infra-inspector" aria-live="polite">
+            <span className="infra-inspector-icon"><ActivePipelineIcon size={19}/></span>
+            <div className="infra-inspector-copy"><span className="infra-inspector-kicker">SELECTED COMPONENT / {activePipelineStatus.label.toUpperCase()}</span><h3>{activePipelineNode.title}</h3><p>{activePipelineNode.description}</p></div>
+            <div className="infra-io-grid"><div><small>INPUT</small><span>{activePipelineNode.input}</span></div><div><small>OUTPUT</small><span>{activePipelineNode.output}</span></div></div>
+          </div>
+          <p className="infra-footnote">Conceptual view of the real local processing path — not a live Kubernetes cluster topology.</p>
+        </article>
       </section>
       <footer className="page-footer"><span><ShieldAlert size={13}/> Advisory checks only — validate findings against workload requirements.</span><span>Built for engineers who ship to Kubernetes.</span></footer>
     </main>
