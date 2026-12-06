@@ -1,5 +1,7 @@
 # Deployment Dash Intelligence
 
+[![CI](https://github.com/sunkaradp/deployment-dash-intelligence/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/sunkaradp/deployment-dash-intelligence/actions/workflows/ci.yml)
+
 A read-only Kubernetes manifest analyzer for catching configuration and security issues before deployment.
 
 **[Open the live demo](https://sunkaradp.github.io/deployment-dash-intelligence/)** · **[View the source](https://github.com/sunkaradp/deployment-dash-intelligence)** · **[Report a bug](https://github.com/sunkaradp/deployment-dash-intelligence/issues)**
