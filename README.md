@@ -1,11 +1,57 @@
 # Deployment Dash Intelligence
 
+A read-only Kubernetes manifest analyzer that identifies configuration and container-hardening risks before deployment.
 
-A read-only Kubernetes manifest analyzer for catching configuration and security issues before deployment.
+[Live demo](https://sunkaradp.github.io/deployment-dash-intelligence/) · [Source code](https://github.com/sunkaradp/deployment-dash-intelligence) · [Report an issue](https://github.com/sunkaradp/deployment-dash-intelligence/issues)
 
-**[Open the live demo](https://sunkaradp.github.io/deployment-dash-intelligence/)** · **[View the source](https://github.com/sunkaradp/deployment-dash-intelligence)** · **[Report a bug](https://github.com/sunkaradp/deployment-dash-intelligence/issues)**
+Deployment Dash analyzes Kubernetes YAML and JSON locally in the browser, and provides a Node.js CLI and composite GitHub Action for repository workflows. It can also import SARIF 2.1.0 reports from compatible scanners such as Kubescape. Findings are advisory: the tool does not connect to or change a Kubernetes cluster.
 
-Deployment Dash Intelligence reviews Kubernetes YAML and JSON manifests, explains findings, and suggests what to look at next. It is an early-stage open-source project; findings are advisory and are not a substitute for a full policy engine, admission controls, or runtime security.
+## At a glance
+
+| Component | Purpose |
+|---|---|
+| Browser dashboard | Review manifests and imported SARIF reports |
+| Shared TypeScript analyzer | Deterministic checks used by the browser, CLI, and GitHub Action |
+| Node.js CLI | Scan local manifest files and produce text or JSON output |
+| Composite GitHub Action | Run scans in CI and publish a job summary |
+| Optional FastAPI service | Provide a private, local analysis endpoint |
+
+## Architecture
+
+```mermaid
+flowchart LR
+    A[Kubernetes YAML / JSON] --> B[TypeScript rules engine]
+    B --> C[Browser dashboard]
+    B --> D[Node.js CLI]
+    B --> E[GitHub Action]
+    F[External scanner SARIF] --> G[SARIF importer]
+    G --> C
+    H[Optional FastAPI service] -. separate implementation .-> I[Python analyzer]
+```
+
+The Python API is a separate implementation; exact parity with the TypeScript analyzer is not currently claimed. The public demo does not require the API.
+
+## Quick start
+
+**Browser:** Open the [live demo](https://sunkaradp.github.io/deployment-dash-intelligence/) and load a Kubernetes YAML/JSON manifest or SARIF 2.1.0 report. Analysis runs locally in the browser by default.
+
+**Local development:**
+
+```bash
+git clone https://github.com/sunkaradp/deployment-dash-intelligence.git
+cd deployment-dash-intelligence/frontend
+npm ci
+npm run dev
+```
+
+**CLI:** From `frontend/`, run:
+
+```bash
+npm run deploydash -- ../path/to/kubernetes/manifests
+npm run deploydash -- ../path/to/kubernetes/manifests --json
+```
+
+Do not submit secrets, kubeconfigs, private keys, customer manifests, or production data to the public demo.
 
 ## Product direction
 
