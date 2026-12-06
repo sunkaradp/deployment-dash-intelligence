@@ -453,3 +453,8 @@ spec:
         if item["rule_id"] in {"MISSING_READINESSPROBE", "MISSING_LIVENESSPROBE"}
     }
     assert probe_findings == {"MISSING_READINESSPROBE", "MISSING_LIVENESSPROBE"}
+
+
+def test_malformed_non_string_kind_is_rejected_as_unsupported_manifest():
+    with pytest.raises(ManifestError, match="No supported workload"):
+        analyze_documents("apiVersion: apps/v1\nkind: []\nmetadata:\n  name: malformed")
