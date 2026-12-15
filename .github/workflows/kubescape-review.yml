@@ -61,7 +61,7 @@ jobs:
       - name: Scan manifests with Kubescape
         id: scan
         if: steps.manifests.outputs.found == 'true'
-        uses: kubescape/github-action@0e5b202e9e3d32623bb0449eb90220b06f583f49 # main snapshot; review before updating
+        uses: kubescape/github-action@a8101fb2fda509fb5ccfa241652e8472b3c14282 # main snapshot; review before updating
         continue-on-error: true
         with:
           format: sarif
@@ -80,7 +80,7 @@ jobs:
 
       - name: Upload findings to GitHub Code Scanning
         if: always() && steps.manifests.outputs.found == 'true' && hashFiles('kubescape-results.sarif') != ''
-        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4
         with:
           sarif_file: kubescape-results.sarif
           category: kubescape-manifest-scan
